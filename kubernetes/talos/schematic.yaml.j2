@@ -1,0 +1,22 @@
+---
+# Image Factory schematic (https://factory.talos.dev). Its ID is part of the
+# installer image in machineconfig.yaml.j2.
+customization:
+  extraKernelArgs:
+    - i915.enable_guc=3                   # Alder Lake CPU / iGPU
+    - sysctl.kernel.kexec_load_disabled=1 # Alder Lake CPU / iGPU
+    - apparmor=0                          # Less security, more speed
+    - init_on_alloc=0                     # Less security, more speed
+    - init_on_free=0                      # Less security, more speed
+    - mitigations=off                     # Less security, more speed
+    - security=none                       # Less security, more speed
+    - talos.auditd.disabled=1             # Less security, more speed
+    - intel_iommu=on                      # PCI Passthrough
+    - iommu=pt                            # PCI Passthrough
+    - net.ifnames=1                       # Predictable NIC naming
+    - module_blacklist=igc                # Disable onboard NIC
+  systemExtensions:
+    officialExtensions:
+      - siderolabs/i915
+      - siderolabs/intel-ucode
+      - siderolabs/thunderbolt

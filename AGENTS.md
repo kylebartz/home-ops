@@ -10,9 +10,10 @@ GitOps definition of a 3-node homelab Kubernetes cluster. Flux reconciles
 
 - Nodes: `augustus` (192.168.1.14), `nero` (.15), `titus` (.16). All are
   control-plane nodes; the API VIP is 192.168.1.100.
-- OS: Talos Linux. Kubernetes and Talos versions live in
-  `kubernetes/talos/talconfig.yaml` (talhelper is being replaced by Talos
-  templates; don't run `talhelper genconfig`).
+- OS: Talos Linux. Machine config is rendered from templates in
+  `kubernetes/talos/` (see its README). Talos and Kubernetes versions live in
+  `kubernetes/apps/system-upgrade/.env`, which the upgrade controller also
+  reads.
 - Storage: Rook-Ceph (`ceph-block`, 3 replicas) for replicated PVCs, OpenEBS
   (`local-hostpath`) for node-local volumes, VolSync + restic for backups to
   MinIO and Backblaze B2.
@@ -44,7 +45,7 @@ kubernetes/
   flux/cluster/cluster.yaml             root Kustomizations (cluster-meta, cluster-apps)
   flux/meta/repositories/               Helm, OCI, and Git sources
   bootstrap/                            helmfile used only for a fresh cluster
-  talos/                                Talos machine config (talhelper, being replaced)
+  talos/                                Talos config templates (no secrets)
 .taskfiles/                             Taskfile includes (talos, flux, volsync, ...)
 .renovate/                              Renovate config fragments
 ```

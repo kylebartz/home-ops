@@ -2,20 +2,131 @@
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: "3"
 
+# Talos config is rendered from kubernetes/talos/*.j2 on demand and never
+# written to disk. See kubernetes/talos/README.md.
+
+vars:
+  TALOS_DIR: "{{.K8S_DIR}}/talos"
+  VERSIONS_ENV: "{{.K8S_DIR}}/apps/system-upgrade/.env"
+  TALOS_VERSION:
+    sh: sed -n 's/^TALOS_VERSION=//p' {{.K8S_DIR}}/apps/system-upgrade/.env
+  KUBERNETES_VERSION:
+    sh: sed -n 's/^KUBERNETES_VERSION=//p' {{.K8S_DIR}}/apps/system-upgrade/.env
+  MINIJINJA: minijinja-cli --strict -a none
+  # Image Factory returns the same ID for the same schematic content.
+  SCHEMATIC_ID: "{{.MINIJINJA}} {{.K8S_DIR}}/talos/schematic.yaml.j2 | curl -fsSX POST --data-binary @- https://factory.talos.dev/schematics | jq -er .id"
+  NODES:
+    sh: ls {{.K8S_DIR}}/talos/nodes | sed 's/\.yaml\.j2$//'
+  # The node's IP is the "# ip:" comment in its node file.
+  NODE_IP: "sed -n 's/^# ip: //p' {{.K8S_DIR}}/talos/nodes"
+
 tasks:
-  genconfig:
-    desc: Generate clusterconfig for talos
+  render-config:
+    desc: Render a node's Talos config to stdout (contains secrets) [NODE=required]
+    silent: true
+    requires:
+      vars: [NODE]
+    vars:
+      SECRETS: '{{.SECRETS | default "op"}}'
+      SCHEMATIC:
+        sh: "{{.SCHEMATIC_ID}}"
     preconditions:
-      - which op test talhelper
-      - test -f {{.K8S_DIR}}/talos/talsecret.yaml
-      - test -f {{.K8S_DIR}}/talos/talconfig.yaml
-      - test -f {{.K8S_DIR}}/talos/secrets.env
-      - op user get --me
+      - which curl jq minijinja-cli op talosctl
+      - sh: test -f {{.TALOS_DIR}}/nodes/{{.NODE}}.yaml.j2
+        msg: "No node file kubernetes/talos/nodes/{{.NODE}}.yaml.j2"
+      - sh: '{{if eq .SECRETS "op"}}op whoami >/dev/null{{else}}true{{end}}'
+        msg: "1Password CLI is not signed in. Run: eval $(op signin)  (or enable the desktop app CLI integration)"
+    cmd: >-
+      {{if eq .SECRETS "op"}}op inject -i {{.TALOS_DIR}}/secrets.op.yaml{{else}}talosctl gen secrets --force -o /dev/stdout{{end}}
+      | {{.MINIJINJA}} -f yaml
+      -D schematic={{.SCHEMATIC}}
+      -D talos_version={{.TALOS_VERSION}}
+      -D kubernetes_version={{.KUBERNETES_VERSION}}
+      {{.TALOS_DIR}}/machineconfig.yaml.j2 -
+      | talosctl machineconfig patch /dev/stdin
+      -p @<({{.MINIJINJA}} {{.TALOS_DIR}}/nodes/{{.NODE}}.yaml.j2)
+
+  validate:
+    desc: Validate every node's rendered config, using a throwaway secrets bundle
     cmds:
-      - op run --env-file {{.K8S_DIR}}/talos/secrets.env --no-masking -- talhelper genconfig
-        --secret-file {{.K8S_DIR}}/talos/talsecret.yaml
-        --config-file {{.K8S_DIR}}/talos/talconfig.yaml
-        --out-dir {{.K8S_DIR}}/talos/clusterconfig
+      - for: { var: NODES }
+        cmd: >-
+          task --silent talos:render-config NODE={{.ITEM}} SECRETS=generated
+          | talosctl validate --mode metal --strict --config /dev/stdin
+          && echo "{{.ITEM}}: valid"
+
+  diff-node:
+    desc: Show what applying the rendered config would change on a node (dry run) [NODE=required]
+    requires:
+      vars: [NODE]
+    vars:
+      IP:
+        sh: "{{.NODE_IP}}/{{.NODE}}.yaml.j2"
+    cmd: >-
+      task --silent talos:render-config NODE={{.NODE}}
+      | talosctl --nodes {{.IP}} apply-config --file /dev/stdin --dry-run
+
+  apply-node:
+    desc: Apply the rendered config to a node [NODE=required] [MODE=auto] [INSECURE=false] [IP=from node file]
+    prompt: Apply Talos config to {{.NODE}}?
+    requires:
+      vars: [NODE]
+    vars:
+      MODE: '{{.MODE | default "auto"}}'
+      IP:
+        sh: '{{if .IP}}echo {{.IP}}{{else}}{{.NODE_IP}}/{{.NODE}}.yaml.j2{{end}}'
+    cmd: >-
+      task --silent talos:render-config NODE={{.NODE}}
+      | talosctl --nodes {{.IP}} apply-config --file /dev/stdin --mode={{.MODE}}
+      {{if eq .INSECURE "true"}}--insecure{{end}}
+
+  apply-cluster:
+    desc: Apply the rendered config to every node [MODE=auto] [INSECURE=false]
+    cmds:
+      - for: { var: NODES }
+        task: apply-node
+        vars:
+          NODE: "{{.ITEM}}"
+          MODE: "{{.MODE}}"
+          INSECURE: "{{.INSECURE}}"
+
+  upgrade-node:
+    desc: Upgrade Talos on a node to TALOS_VERSION from system-upgrade/.env [NODE=required]
+    prompt: Upgrade {{.NODE}} to Talos {{.TALOS_VERSION}}?
+    requires:
+      vars: [NODE]
+    vars:
+      SCHEMATIC:
+        sh: "{{.SCHEMATIC_ID}}"
+      IP:
+        sh: "{{.NODE_IP}}/{{.NODE}}.yaml.j2"
+    cmds:
+      - talosctl --nodes {{.IP}} upgrade --image factory.talos.dev/installer/{{.SCHEMATIC}}:{{.TALOS_VERSION}} --timeout=10m
+      - talosctl --nodes {{.IP}} health
+
+  upgrade-k8s:
+    desc: Upgrade Kubernetes to KUBERNETES_VERSION from system-upgrade/.env
+    prompt: Upgrade Kubernetes to {{.KUBERNETES_VERSION}}?
+    vars:
+      IP:
+        sh: talosctl config info --output json | jq --exit-status --raw-output '.endpoints[0]'
+    cmd: talosctl --nodes {{.IP}} upgrade-k8s --to {{.KUBERNETES_VERSION}}
+
+  gen-talosconfig:
+    desc: Write a talosconfig from the secrets bundle in 1Password
+    preconditions:
+      - sh: op whoami >/dev/null
+        msg: "1Password CLI is not signed in. Run: eval $(op signin)  (or enable the desktop app CLI integration)"
+    vars:
+      IPS:
+        sh: "cat {{.TALOS_DIR}}/nodes/*.yaml.j2 | sed -n 's/^# ip: //p' | xargs"
+    cmds:
+      - >-
+        op inject -i {{.TALOS_DIR}}/secrets.op.yaml
+        | talosctl gen config main https://192.168.1.100:6443 --with-secrets /dev/stdin
+        --output-types talosconfig --output "${TALOSCONFIG}" --force
+      - talosctl config endpoint {{.IPS}}
+      - talosctl config node {{.IPS}}
 
   kubeconfig:
     desc: Generates the kubeconfig from talos
@@ -27,208 +138,87 @@ tasks:
       - talosctl --nodes {{.NODE}} get machineconfig
     cmd: talosctl kubeconfig --nodes {{.NODE}} --force --force-context-name main {{.K8S_DIR}}
 
-  apply-node:
-    desc: Apply Talos config to a node [NODE=required] [MODE=auto] [INSECURE=false] [DRY_RUN=false]
-    preconditions:
-      - which talosctl
-      - test -f "${TALOSCONFIG}"
-    requires:
-      vars:
-        - NODE
-    vars:
-      FILE: "{{.K8S_DIR}}/talos/clusterconfig/main-{{.NODE}}.yaml"
-      MODE: '{{.MODE | default "auto"}}'
-      IP: '{{ .IP | default .NODE }}'
-    cmds:
-      - task: _apply
-        vars:
-          FILENAME: "{{.FILE}}"
-          HOSTNAME: "{{.IP}}"
-          MODE: "{{.MODE}}"
-          INSECURE: "{{.INSECURE}}"
-          DRY_RUN: "{{.DRY_RUN}}"
-
-  upgrade-node:
-    desc: Upgrade Talos on a single node [NODE=required] [FORCE=false]
-    preconditions:
-      - which talosctl yq
-      - test -f "${TALOSCONFIG}"
-    requires:
-      vars:
-        - NODE
-    vars:
-      FILE: "{{.K8S_DIR}}/talos/clusterconfig/main-{{.NODE}}.yaml"
-      TALOS_IMAGE:
-        sh: yq '.machine.install.image' < "{{.FILE}}"
-    cmds:
-      - talosctl upgrade
-        --nodes {{.NODE}}
-        --image={{.TALOS_IMAGE}}
-        --timeout=10m
-        {{ if eq "true" .FORCE}}--force{{ end }}
-      - talosctl --nodes {{.NODE}} health
-
   reboot-node:
     desc: Reboot Talos on a single node [NODE=required] [MODE=powercycle]
-    preconditions:
-      - which talosctl
-      - test -f "${TALOSCONFIG}"
-      - talosctl --nodes {{.NODE}} get machineconfig
+    prompt: Reboot {{.NODE}}?
     requires:
-      vars:
-        - NODE
+      vars: [NODE]
     vars:
       MODE: '{{.MODE | default "powercycle"}}'
-    cmd: talosctl --nodes {{.NODE}} reboot --mode={{.MODE}}
+      IP:
+        sh: "{{.NODE_IP}}/{{.NODE}}.yaml.j2"
+    cmd: talosctl --nodes {{.IP}} reboot --mode={{.MODE}}
+
+  reboot-cluster:
+    desc: Reboot Talos across the whole cluster
+    prompt: This will reboot all of the cluster nodes. Are you sure you want to continue?
+    cmds:
+      - for: { var: NODES }
+        task: reboot-node
+        vars:
+          NODE: "{{.ITEM}}"
+      - task: :kube:cleanse-pods
 
   reset-node:
     desc: Reset Talos on a single node (!!!Removes OS!!!) [NODE=required]
     prompt: Reset talos node '{{.NODE}}', will be unable to boot ... continue?
-    preconditions:
-      - which talosctl
-      - test -f "${TALOSCONFIG}"
-      - talosctl --nodes {{.NODE}} get machineconfig
     requires:
-      vars:
-        - NODE
-    cmd: talosctl reset --nodes {{.NODE}} --graceful=false
+      vars: [NODE]
+    vars:
+      IP:
+        sh: "{{.NODE_IP}}/{{.NODE}}.yaml.j2"
+    cmd: >-
+      talosctl --nodes {{.IP}} reset --reboot --graceful=false --wait=false
+      --system-labels-to-wipe STATE --system-labels-to-wipe EPHEMERAL
+
+  reset-cluster:
+    desc: Resets every node back to maintenance mode so you can re-deploy straight after
+    prompt: This will destroy your cluster and reset the nodes back to maintenance mode... continue?
+    cmds:
+      - for: { var: NODES }
+        task: reset-node
+        vars:
+          NODE: "{{.ITEM}}"
+
+  init-cluster:
+    desc: Apply configs to nodes in maintenance mode (DHCP addresses .54-.56)
+    cmds:
+      - task: apply-node
+        vars: { NODE: augustus, INSECURE: "true", IP: 192.168.1.54 }
+      - task: apply-node
+        vars: { NODE: nero, INSECURE: "true", IP: 192.168.1.55 }
+      - task: apply-node
+        vars: { NODE: titus, INSECURE: "true", IP: 192.168.1.56 }
 
   wipe-disk-node:
     desc: Wipe the disk on a single node (needed for Rook install) [NODE=required] [DISK=required]
     prompt: Wipe disk {{.DISK}} on {{.NODE}} ... continue?
     requires:
-      vars:
-        - NODE
-        - DISK
-    preconditions:
-      - which talosctl
-      - test -f "${TALOSCONFIG}"
+      vars: [NODE, DISK]
     cmds:
       - task: _wipe
-        vars:
-          NODE: "{{.NODE}}"
-          DISK: "{{.DISK}}"
+        vars: { NODE: "{{.NODE}}", DISK: "{{.DISK}}" }
 
   wipe-disk-cluster:
-    # internal: true
     desc: Wipe all disks matching the given model on the cluster [DISK=required]
-    vars:
-      CLUSTERCONFIG_FILES:
-        sh: ls {{.K8S_DIR}}/talos/clusterconfig/*.yaml
-    preconditions:
-      - which ls
-      - test -f "${TALOSCONFIG}"
     requires:
-      vars:
-        - DISK
+      vars: [DISK]
     ignore_error: true # Keep running/skip over failed nodes
     cmds:
-      - for:
-          var: CLUSTERCONFIG_FILES
+      - for: { var: NODES }
         task: _wipe
-        vars:
-          NODE: |-
-            {{ trimPrefix (printf "main-") (base .ITEM) | trimSuffix ".yaml" }}
-          DISK: "{{ .DISK }}"
-
-  apply-cluster:
-    desc: Apply Talos config to the whole cluster [MODE=auto] [INSECURE=false] [DRY_RUN=false]
-    vars:
-      CLUSTERCONFIG_FILES:
-        sh: ls {{.K8S_DIR}}/talos/clusterconfig/*.yaml
-    preconditions:
-      - which ls
-      - test -f "${TALOSCONFIG}"
-    cmds:
-      - for:
-          var: CLUSTERCONFIG_FILES
-        task: _apply
-        vars:
-          FILENAME: "{{.ITEM}}"
-          HOSTNAME: |-
-            {{ trimPrefix (printf "main-") (base .ITEM) | trimSuffix ".yaml" }}
-          DRY_RUN: "{{ .DRY_RUN }}"
-          INSECURE: "{{ .INSECURE }}"
-
-  reset-cluster:
-    desc: Resets nodes back to maintenance mode so you can re-deploy again straight after
-    prompt: This will destroy your cluster and reset the nodes back to maintenance mode... continue?
-    preconditions:
-      - which test talhelper
-      - test -f {{.K8S_DIR}}/talos/talsecret.yaml
-      - test -f {{.K8S_DIR}}/talos/talconfig.yaml
-      - test -f {{.K8S_DIR}}/talos/secrets.env
-    cmds:
-      - talhelper gencommand reset
-        --config-file {{.K8S_DIR}}/talos/talconfig.yaml
-        --out-dir {{.K8S_DIR}}/talos/clusterconfig
-        --extra-flags "--reboot --system-labels-to-wipe STATE --system-labels-to-wipe EPHEMERAL --graceful=false --wait=false" | bash
-
-  reboot-cluster:
-    desc: Reboot Talos across the whole cluster
-    prompt: This will reboot all of the cluster nodes. Are you sure you want to continue?
-    vars:
-      HOSTNAMES:
-        sh: kubectl get nodes --output=jsonpath='{.items[*].metadata.name}'
-    cmds:
-      - for: { var: HOSTNAMES }
-        task: reboot-node
-        vars:
-          NODE: '{{.ITEM}}'
-      - task: :kube:cleanse-pods
-
-  init-cluster:
-    desc: Initializes the cluster from an insecure state
-    cmds:
-      - task: apply-node
-        vars:
-          NODE: augustus
-          INSECURE: "true"
-          IP: 192.168.1.54
-      - task: apply-node
-        vars:
-          NODE: nero
-          INSECURE: "true"
-          IP: 192.168.1.55
-      - task: apply-node
-        vars:
-          NODE: titus
-          INSECURE: "true"
-          IP: 192.168.1.56
-
-  _apply:
-    internal: true
-    desc: Apply a single Talos machineConfig to a Talos node
-    preconditions:
-      - which talosctl
-      - test -f "{{.FILENAME}}"
-    requires:
-      vars:
-        - HOSTNAME
-        - FILENAME
-    vars:
-      MODE: '{{.MODE | default "auto"}}'
-    cmds:
-      - talosctl apply-config
-        --nodes {{.HOSTNAME}}
-        --file {{.FILENAME}}
-        --mode="{{.MODE}}"
-        {{ if eq "true" .INSECURE}}--insecure{{ end }}
-        {{ if eq "true" .DRY_RUN}}--dry-run{{ end }}
+        vars: { NODE: "{{.ITEM}}", DISK: "{{.DISK}}" }
 
   _wipe:
     internal: true
-    desc: "Wipe the disk of a single node"
-    vars:
-      DISK_ID:
-        sh: talosctl --nodes {{.NODE}} get disk --output json | jq --exit-status --raw-output --slurp '. | map(select(.spec.model == "{{.DISK}}") | .metadata.id) | join(" ")'
     requires:
-      vars:
-        - NODE
-        - DISK
+      vars: [NODE, DISK]
+    vars:
+      IP:
+        sh: "{{.NODE_IP}}/{{.NODE}}.yaml.j2"
+      DISK_ID:
+        sh: talosctl --nodes {{.IP}} get disk --output json | jq --exit-status --raw-output --slurp '. | map(select(.spec.model == "{{.DISK}}") | .metadata.id) | join(" ")'
     preconditions:
       - which talosctl jq
-      - test -f "${TALOSCONFIG}"
       - test {{.DISK_ID}}
-    cmds:
-      - talosctl --nodes {{.NODE}} wipe disk {{.DISK_ID}}
+    cmd: talosctl --nodes {{.IP}} wipe disk {{.DISK_ID}}

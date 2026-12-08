@@ -1,4 +1,3 @@
-main-augustus.yaml
-main-nero.yaml
-main-titus.yaml
-talosconfig
+# talosconfig and any old rendered configs (they contain secrets)
+*
+!.gitignore
