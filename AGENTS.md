@@ -1,0 +1,132 @@
+# AGENTS.md
+
+Guidance for AI agents (Claude Code, Codex, and others) working in this repo.
+`CLAUDE.md` is a symlink to this file. Keep one source of truth here.
+
+## What this repo is
+
+GitOps definition of a 3-node homelab Kubernetes cluster. Flux reconciles
+`main` into the live cluster, so **a merged change is a deployed change**.
+
+- Nodes: `augustus` (192.168.1.14), `nero` (.15), `titus` (.16). All are
+  control-plane nodes; the API VIP is 192.168.1.100.
+- OS: Talos Linux. Kubernetes and Talos versions live in
+  `kubernetes/talos/talconfig.yaml` (talhelper is being replaced by Talos
+  templates; don't run `talhelper genconfig`).
+- Storage: Rook-Ceph (`ceph-block`, 3 replicas) for replicated PVCs, OpenEBS
+  (`local-hostpath`) for node-local volumes, VolSync + restic for backups to
+  MinIO and Backblaze B2.
+- Secrets: External Secrets from 1Password (`ClusterSecretStore`
+  `onepassword`). SOPS + age only for the Flux bootstrap secret.
+- Ingress: ingress-nginx with classes `internal` and `external`, Cloudflare
+  tunnel, external-dns.
+
+## Repo tooling
+
+The dev environment is the Nix flake + direnv + Taskfile. These stay; don't
+propose mise, just, or similar replacements.
+
+- `direnv allow` loads the flake dev shell and sets `KUBECONFIG`,
+  `TALOSCONFIG`, and `SOPS_AGE_KEY_FILE`.
+- `task --list` shows every task. Taskfiles live in `.taskfiles/`.
+- CLI versions come from the nixpkgs pin in `flake.lock`. Keep `kubectl`
+  within one minor of the cluster and `talosctl` matching the Talos version.
+
+## Layout
+
+```
+kubernetes/
+  apps/<namespace>/<app>/ks.yaml        Flux Kustomization for one app
+  apps/<namespace>/<app>/app/           HelmRelease + kustomization.yaml (+ extras)
+  apps/<namespace>/kustomization.yaml   lists every ks.yaml in the namespace
+  components/common                     namespace boilerplate (every namespace)
+  components/volsync                    PVC + VolSync backup/restore wiring
+  flux/cluster/cluster.yaml             root Kustomizations (cluster-meta, cluster-apps)
+  flux/meta/repositories/               Helm, OCI, and Git sources
+  bootstrap/                            helmfile used only for a fresh cluster
+  talos/                                Talos machine config (talhelper, being replaced)
+.taskfiles/                             Taskfile includes (talos, flux, volsync, ...)
+.renovate/                              Renovate config fragments
+```
+
+## Rules
+
+### The cluster is live
+
+- Editing files never authorizes changing the cluster. Don't run
+  `kubectl apply/delete/patch/edit/scale`, `flux reconcile/suspend/resume`,
+  `talosctl apply-config/upgrade/reboot/reset`, `helm install/upgrade`, or any
+  Ceph write command unless the user asks for that specific action.
+- Read-only inspection (`kubectl get/describe/logs`, `flux get`,
+  `talosctl get/dmesg/read`, `ceph status` via the toolbox) is fine.
+- Before rebooting or draining a node, check Ceph health, etcd membership,
+  where the VIP lives, and which pods use node-local volumes there. Never take
+  down a second node while Ceph is degraded.
+
+### Data loss needs explicit confirmation
+
+Ask first, and say what gets deleted, for any change that touches:
+
+- PVCs, StorageClasses, or anything under `kubernetes/apps/rook-ceph/`
+- VolSync settings (`components/volsync`, `VOLSYNC_*` substitutions)
+- Removing an app or a `ks.yaml`. `cluster-apps` and app Kustomizations use
+  `prune: true`, so removal deletes the app's PVCs.
+- Renaming an app, namespace, or Flux Kustomization (also a delete + create)
+
+### Secrets
+
+- Never commit credentials, kubeconfig, talosconfig, rendered Talos configs,
+  or age keys. `kubernetes/talos/talsecret.yaml` and `secrets.env` are a known
+  leak being rotated; don't copy values from them anywhere.
+- App secrets: an `ExternalSecret` against the `onepassword`
+  `ClusterSecretStore`, with the 1Password item named after the app.
+- Never print secret values in output, PR descriptions, or commit messages.
+
+### Conventions
+
+- One app = `kubernetes/apps/<ns>/<app>/ks.yaml` + `app/`. Add the `ks.yaml`
+  to `kubernetes/apps/<ns>/kustomization.yaml`.
+- `ks.yaml` sets `targetNamespace`, `commonMetadata.labels`
+  (`app.kubernetes.io/name`), `dependsOn` for what it needs, and
+  `postBuild.substitute` for `APP` and `VOLSYNC_CAPACITY`.
+- Stateful apps add `components: [../../../../components/volsync]`. The PVC is
+  named `${APP}` and restores from the latest backup on first creation.
+- App HelmReleases use bjw-s `app-template` via
+  `chartRef: {kind: OCIRepository, name: app-template, namespace: flux-system}`.
+- Containers run as non-root (568:568) with a read-only root filesystem and
+  all capabilities dropped unless the app needs otherwise.
+- Pin image tags. Keep a digest where one is already used; Renovate maintains
+  both.
+- Commit messages follow Conventional Commits, e.g.
+  `feat(home): add actual`, `fix(network): ...`.
+
+### Validate before calling a change done
+
+```sh
+task flux:test                    # render + validate every Kustomization and HelmRelease
+task flux:diff RES=helmrelease    # diff against origin/main
+task flux:diff RES=kustomization
+```
+
+CI runs the same checks on every PR that touches `kubernetes/`. Report which
+checks you ran and which you couldn't.
+
+### Upgrades
+
+- Step Talos and Kubernetes one minor version at a time. Check Talos's support
+  matrix for each Talos/Kubernetes pairing first.
+- For Renovate PRs, read the upstream release notes for anything breaking and
+  check the rendered diff. See `.agents/skills/renovate-review/`.
+
+## Skills
+
+Task workflows live in `.agents/skills/<name>/SKILL.md`:
+
+- `cluster-health`: read-only health sweep (Flux, pods, Ceph, backups, alerts)
+- `add-app`: scaffold a new app the way this repo expects
+- `renovate-review`: review a Renovate PR
+
+## Current state
+
+The cluster is mid-modernization. Run the `cluster-health` skill before any
+change that touches nodes or storage, and stop if Ceph isn't `HEALTH_OK`.

@@ -2,7 +2,40 @@
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: "3"
 
+vars:
+  # renovate: datasource=pypi depName=flux-local
+  FLUX_LOCAL_VERSION: 8.4.0
+  FLUX_LOCAL: uvx --python 3.13 flux-local@{{.FLUX_LOCAL_VERSION}}
+
 tasks:
+  test:
+    desc: Render and validate every Flux Kustomization and HelmRelease (same check as CI)
+    preconditions:
+      - which uvx helm kustomize
+    cmd: >-
+      {{.FLUX_LOCAL}} test --enable-helm --all-namespaces
+      --path {{.K8S_DIR}}/flux/cluster -v
+
+  diff:
+    desc: Diff rendered resources against origin/main [RES=helmrelease|kustomization]
+    vars:
+      RES: '{{.RES | default "helmrelease"}}'
+      BASE_DIR:
+        sh: mktemp -d
+    preconditions:
+      - which uvx helm kustomize git
+      - '[[ "{{.RES}}" == "helmrelease" || "{{.RES}}" == "kustomization" ]]'
+    cmds:
+      - git fetch --quiet origin main
+      - git worktree add --quiet --detach {{.BASE_DIR}} origin/main
+      - defer: git worktree remove --force {{.BASE_DIR}}
+      - >-
+        {{.FLUX_LOCAL}} diff {{.RES}} --unified 6 --all-namespaces
+        --path {{.K8S_DIR}}/flux/cluster
+        --path-orig {{.BASE_DIR}}/kubernetes/flux/cluster
+        --strip-attrs "helm.sh/chart,checksum/config,app.kubernetes.io/version,chart"
+        --sources flux-system
+
   "*-ks":
     desc: Render a Flux Kustomizations [DIR=required] [NAME] [SRC]
     vars:
@@ -15,10 +48,11 @@ tasks:
         - DIR
     preconditions:
       - '[[ "{{.OPERATION}}" == "build" || "{{.OPERATION}}" == "apply" || "{{.OPERATION}}" == "delete" ]]'
-      - which kubectl flux-local
+      - which kubectl uvx
       - test -d {{.KS_DIR}}
     cmds:
-      - flux-local build ks --all-namespaces {{.NS}} --path {{.KS_DIR}} {{.NAME}}
+      - >-
+        {{.FLUX_LOCAL}} build ks --all-namespaces {{.NS}} --path {{.KS_DIR}} {{.NAME}}
         | yq -
         {{ if or (eq .OPERATION "apply") (eq .OPERATION "delete") -}}
         | kubectl {{.OPERATION}} {{- .OPERATION_ARGS}} --filename -
