@@ -2,11 +2,17 @@
   description = "home-ops development environment";
 
   inputs = {
+    # Pinned in flake.lock. Bump it together with the cluster so CLI versions
+    # stay within one minor of Talos and Kubernetes.
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     utils.url = "github:numtide/flake-utils";
     talhelper.url = "github:budimanjojo/talhelper";
     krew2nix = {
       url = "github:SabreOSS/krew2nix/inputs-krew-index";
       inputs.krewIndex.url = "github:kubernetes-sigs/krew-index/59b9a22e16dd9a4892f97207d7e33b644d069369";
+      # Without this, kubectl comes from whatever nixpkgs the local registry
+      # points at (1.23.5 on the dev box), not from the pin above.
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
@@ -50,6 +56,7 @@
           moreutils
           talosctl
           sops
+          uv
           stern
           viddy
           yq

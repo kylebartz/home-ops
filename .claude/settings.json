@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(kubectl get:*)",
+      "Bash(kubectl describe:*)",
+      "Bash(kubectl logs:*)",
+      "Bash(kubectl top:*)",
+      "Bash(kubectl version:*)",
+      "Bash(flux get:*)",
+      "Bash(flux version:*)",
+      "Bash(talosctl get:*)",
+      "Bash(talosctl version:*)",
+      "Bash(talosctl etcd status:*)",
+      "Bash(talosctl etcd members:*)",
+      "Bash(talosctl dmesg:*)",
+      "Bash(task flux:test)",
+      "Bash(task flux:diff:*)",
+      "Bash(task --list)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)"
+    ],
+    "deny": [
+      "Bash(kubectl delete:*)",
+      "Bash(kubectl drain:*)",
+      "Bash(talosctl reset:*)",
+      "Bash(talosctl upgrade:*)",
+      "Bash(talosctl apply-config:*)",
+      "Bash(flux suspend:*)",
+      "Bash(flux uninstall:*)",
+      "Read(./age.key)",
+      "Read(./*.agekey)",
+      "Read(./kubernetes/talos/talsecret.yaml)",
+      "Read(./kubernetes/talos/secrets.env)"
+    ]
+  }
+}
