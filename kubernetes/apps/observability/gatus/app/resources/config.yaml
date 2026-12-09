@@ -1,0 +1,56 @@
+---
+# Static checks. Every Ingress gets its own endpoint from gatus-sidecar
+# (written to /config/gatus-sidecar.yaml); its group and conditions come from
+# the gatus.home-operations.com/endpoint annotation on its IngressClass.
+# Alerts go through Prometheus (prometheusrule.yaml) to Alertmanager/Discord.
+connectivity:
+  checker:
+    target: 1.1.1.1:53
+    interval: 1m
+
+endpoints:
+  - name: Cloudflare
+    group: connectivity
+    url: icmp://1.1.1.1
+    interval: 1m
+    conditions: ["[CONNECTED] == true"]
+
+  - name: Quad9
+    group: connectivity
+    url: icmp://9.9.9.9
+    interval: 1m
+    conditions: ["[CONNECTED] == true"]
+
+  - name: NFS
+    group: infrastructure
+    url: tcp://192.168.1.25:2049
+    interval: 1m
+    conditions: ["[CONNECTED] == true"]
+
+  - name: MinIO
+    group: infrastructure
+    url: http://192.168.1.25:9000/minio/health/live
+    interval: 1m
+    conditions: ["[STATUS] == 200"]
+
+  - name: UniFi gateway
+    group: infrastructure
+    url: https://192.168.1.1
+    interval: 1m
+    client:
+      insecure: true
+    conditions: ["[CONNECTED] == true"]
+
+metrics: true
+
+storage:
+  type: sqlite
+  caching: true
+  path: /config/gatus.db
+
+ui:
+  title: Status | Gatus
+  header: Status
+
+web:
+  port: ${GATUS_WEB_PORT}
