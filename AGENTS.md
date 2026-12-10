@@ -96,9 +96,10 @@ Ask first, and say what gets deleted, for any change that touches:
 
 - One app = `kubernetes/apps/<ns>/<app>/ks.yaml` + `app/`. Add the `ks.yaml`
   to `kubernetes/apps/<ns>/kustomization.yaml`.
-- `ks.yaml` sets `targetNamespace`, `commonMetadata.labels`
-  (`app.kubernetes.io/name`), `dependsOn` for what it needs, and
-  `postBuild.substitute` for `APP` and `VOLSYNC_CAPACITY`.
+- `ks.yaml` stays minimal, keys sorted: `targetNamespace`, `dependsOn` for
+  what it needs, `postBuild.substitute` for `APP` and `VOLSYNC_CAPACITY`, and
+  `interval: 1h`. Its namespace comes from the namespace `kustomization.yaml`.
+  Set `wait`/`timeout` only when something depends on its health.
 - Stateful apps add `components: [../../../../components/volsync]`. The PVC is
   named `${APP}` and restores from the latest backup on first creation.
 - Each HelmRelease pulls its chart from its own `ocirepository.yaml` in the

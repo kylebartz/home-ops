@@ -34,7 +34,7 @@ Then add `- ./<app>/ks.yaml` to `kubernetes/apps/<ns>/kustomization.yaml`.
 
 Copy `kubernetes/apps/home/actual/ks.yaml` and change:
 
-- `metadata.name: &app <app>` and `namespace: &namespace <ns>`
+- `metadata.name`, `targetNamespace` and `postBuild.substitute.APP`
 - `path: ./kubernetes/apps/<ns>/<app>/app`
 - `postBuild.substitute.VOLSYNC_CAPACITY` to the volume size
 - `dependsOn`: stateful apps keep `onepassword` (namespace
