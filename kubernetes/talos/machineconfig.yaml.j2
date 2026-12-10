@@ -1,0 +1,203 @@
+---
+# Talos machine config shared by every node (all nodes are control planes).
+# Rendered by `task talos:render-config NODE=<node>`, then merged with
+# nodes/<node>.yaml.j2. Secrets come from the bundle in 1Password (see
+# secrets.op.yaml); versions from kubernetes/apps/system-upgrade/.env.
+version: v1alpha1
+debug: false
+persist: true
+machine:
+  type: controlplane
+  token: {{ trustdinfo.token | tojson }}
+  ca:
+    crt: {{ certs.os.crt | tojson }}
+    key: {{ certs.os.key | tojson }}
+  certSANs:
+    - 192.168.1.100
+    - 127.0.0.1
+  kubelet:
+    image: ghcr.io/siderolabs/kubelet:{{ kubernetes_version }}
+    extraMounts:
+      - destination: /var/openebs/local
+        type: bind
+        source: /var/openebs/local
+        options: ["bind", "rshared", "rw"]
+    extraConfig:
+      maxPods: 150
+    defaultRuntimeSeccompProfileEnabled: true
+    nodeIP:
+      validSubnets:
+        - 192.168.1.0/24
+    disableManifestsDirectory: true
+  network:
+    interfaces:
+      # AQtion AQC100S 10G (Sonnet Thunderbolt -> SFP+)
+      - deviceSelector:
+          hardwareAddr: 00:30:93:12:*
+        mtu: 9000
+        dhcp: true
+        vip:
+          ip: 192.168.1.100
+    disableSearchDomain: true
+  install:
+    diskSelector:
+      model: CT500MX500SSD1
+    # Same args as schematic.yaml.j2; kept here so the config matches the nodes.
+    extraKernelArgs:
+      - i915.enable_guc=3
+      - sysctl.kernel.kexec_load_disabled=1
+      - apparmor=0
+      - init_on_alloc=0
+      - init_on_free=0
+      - mitigations=off
+      - security=none
+      - talos.auditd.disabled=1
+      - intel_iommu=on
+      - iommu=pt
+      - net.ifnames=1
+      - module_blacklist=igc
+    image: factory.talos.dev/installer/{{ schematic }}:{{ talos_version }}
+    wipe: false
+  files:
+    - # Spegel needs unpacked layers kept
+      op: create
+      path: /etc/cri/conf.d/20-customization.part
+      permissions: 0
+      content: |
+        [plugins."io.containerd.cri.v1.images"]
+          discard_unpacked_layers = false
+    - op: overwrite
+      path: /etc/nfsmount.conf
+      permissions: 0o644
+      content: |
+        [ NFSMount_Global_Options ]
+        nfsvers=4.2
+        hard=True
+        noatime=True
+        nconnect=16
+  sysctls:
+    fs.inotify.max_user_instances: "8192"    # Watchdog
+    fs.inotify.max_user_watches: "1048576"   # Watchdog
+    net.core.default_qdisc: fq               # 10Gb/s
+    net.core.rmem_max: "67108864"            # 10Gb/s | Cloudflared / QUIC
+    net.core.wmem_max: "67108864"            # 10Gb/s | Cloudflared / QUIC
+    net.ipv4.tcp_congestion_control: bbr     # 10Gb/s
+    net.ipv4.tcp_fastopen: "3"
+    net.ipv4.tcp_mtu_probing: "1"            # Jumbo frames
+    net.ipv4.tcp_rmem: 4096 87380 33554432   # 10Gb/s
+    net.ipv4.tcp_window_scaling: "1"         # 10Gb/s
+    net.ipv4.tcp_wmem: 4096 65536 33554432   # 10Gb/s
+    vm.nr_hugepages: "1024"
+  sysfs:
+    devices.system.cpu.intel_pstate.hwp_dynamic_boost: "1"
+{%- for cpu in range(16) %}
+    devices.system.cpu.cpu{{ cpu }}.cpufreq.energy_performance_preference: balance_performance
+{%- endfor %}
+  features:
+    rbac: true
+    stableHostname: true
+    kubernetesTalosAPIAccess:
+      enabled: true
+      allowedRoles:
+        - os:admin
+      allowedKubernetesNamespaces:
+        - system-upgrade
+    apidCheckExtKeyUsage: true
+    diskQuotaSupport: true
+    kubePrism:
+      enabled: true
+      port: 7445
+    hostDNS:
+      enabled: true
+      forwardKubeDNSToHost: false
+      resolveMemberNames: true
+  udev:
+    rules:
+      - SUBSYSTEM=="drm", KERNEL=="renderD*", GROUP="44", MODE="0660"  # Intel GPU
+      - ACTION=="add", SUBSYSTEM=="thunderbolt", ATTR{authorized}=="0", ATTR{authorized}="1"
+  nodeLabels:
+    topology.kubernetes.io/region: main
+    topology.kubernetes.io/zone: IT12
+cluster:
+  id: {{ cluster.id | tojson }}
+  secret: {{ cluster.secret | tojson }}
+  controlPlane:
+    endpoint: https://192.168.1.100:6443
+  clusterName: main
+  network:
+    cni:
+      name: none  # Cilium is installed by the bootstrap helmfile
+    dnsDomain: cluster.local
+    podSubnets:
+      - 10.244.0.0/16
+    serviceSubnets:
+      - 10.96.0.0/12
+  token: {{ secrets.bootstraptoken | tojson }}
+  secretboxEncryptionSecret: {{ secrets.secretboxencryptionsecret | tojson }}
+  ca:
+    crt: {{ certs.k8s.crt | tojson }}
+    key: {{ certs.k8s.key | tojson }}
+  aggregatorCA:
+    crt: {{ certs.k8saggregator.crt | tojson }}
+    key: {{ certs.k8saggregator.key | tojson }}
+  serviceAccount:
+    key: {{ certs.k8sserviceaccount.key | tojson }}
+  apiServer:
+    image: registry.k8s.io/kube-apiserver:{{ kubernetes_version }}
+    extraArgs:
+      enable-aggregator-routing: "true"
+      feature-gates: MutatingAdmissionPolicy=true
+      runtime-config: admissionregistration.k8s.io/v1alpha1=true
+    certSANs:
+      - 192.168.1.100
+      - 192.168.1.100
+      - 127.0.0.1
+    disablePodSecurityPolicy: true
+    auditPolicy:
+      apiVersion: audit.k8s.io/v1
+      kind: Policy
+      rules:
+        - level: Metadata
+  controllerManager:
+    image: registry.k8s.io/kube-controller-manager:{{ kubernetes_version }}
+    extraArgs:
+      bind-address: 0.0.0.0
+  proxy:
+    disabled: true  # Cilium replaces kube-proxy
+    image: registry.k8s.io/kube-proxy:{{ kubernetes_version }}
+  scheduler:
+    image: registry.k8s.io/kube-scheduler:{{ kubernetes_version }}
+    extraArgs:
+      bind-address: 0.0.0.0
+    config:
+      apiVersion: kubescheduler.config.k8s.io/v1
+      kind: KubeSchedulerConfiguration
+      profiles:
+        - schedulerName: default-scheduler
+          plugins:
+            score:
+              disabled:
+                - name: ImageLocality
+          pluginConfig:
+            - name: PodTopologySpread
+              args:
+                defaultingType: List
+                defaultConstraints:
+                  - maxSkew: 1
+                    topologyKey: kubernetes.io/hostname
+                    whenUnsatisfiable: ScheduleAnyway
+  discovery:
+    enabled: true
+    registries:
+      kubernetes:
+        disabled: true
+      service: {}
+  etcd:
+    ca:
+      crt: {{ certs.etcd.crt | tojson }}
+      key: {{ certs.etcd.key | tojson }}
+    advertisedSubnets:
+      - 192.168.1.0/24
+  coreDNS:
+    disabled: true  # CoreDNS is a Flux app
+  allowSchedulingOnControlPlanes: true

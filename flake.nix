@@ -6,7 +6,6 @@
     # stay within one minor of Talos and Kubernetes.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     utils.url = "github:numtide/flake-utils";
-    talhelper.url = "github:budimanjojo/talhelper";
     krew2nix = {
       url = "github:SabreOSS/krew2nix/inputs-krew-index";
       inputs.krewIndex.url = "github:kubernetes-sigs/krew-index/59b9a22e16dd9a4892f97207d7e33b644d069369";
@@ -20,7 +19,6 @@
     self,
     nixpkgs,
     utils,
-    talhelper,
     krew2nix,
     ...
   }:
@@ -61,7 +59,6 @@
           viddy
           yq
         ]
-        ++ [talhelper.packages.${system}.default]
         ++ [
           (kubectl.withKrewPlugins (plugins: with plugins; [
             node-shell

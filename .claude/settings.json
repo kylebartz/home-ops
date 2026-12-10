@@ -17,6 +17,7 @@
       "Bash(task flux:test)",
       "Bash(task flux:diff:*)",
       "Bash(task volsync:list-repo:*)",
+      "Bash(task talos:validate)",
       "Bash(task --list)",
       "Bash(gh pr view:*)",
       "Bash(gh pr diff:*)",
@@ -34,10 +35,18 @@
       "Bash(flux suspend:*)",
       "Bash(flux uninstall:*)",
       "Bash(task volsync:delete-repo:*)",
+      "Bash(task talos:render-config:*)",
+      "Bash(task talos:apply-node:*)",
+      "Bash(task talos:apply-cluster:*)",
+      "Bash(task talos:upgrade-node:*)",
+      "Bash(task talos:upgrade-k8s:*)",
+      "Bash(task talos:reset-node:*)",
+      "Bash(task talos:reset-cluster:*)",
+      "Bash(task talos:diff-node:*)",
+      "Bash(task talos:gen-talosconfig)",
+      "Bash(op:*)",
       "Read(./age.key)",
-      "Read(./*.agekey)",
-      "Read(./kubernetes/talos/talsecret.yaml)",
-      "Read(./kubernetes/talos/secrets.env)"
+      "Read(./*.agekey)"
     ]
   }
 }

@@ -1,7 +1,7 @@
 # Required Tools
 * task: https://taskfile.dev/
 * direnv: https://direnv.net/
-* talhelper: https://github.com/budimanjojo/talhelper
+* minijinja-cli: https://github.com/mitsuhiko/minijinja (renders Talos config templates)
 * talosctl: https://www.talos.dev/v1.6/introduction/getting-started/#talosctl
 * kubectl: https://kubernetes.io/docs/reference/kubectl/
 * kustomize: https://github.com/kubernetes-sigs/kustomize
