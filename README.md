@@ -24,7 +24,8 @@ live in `~/.config/home-ops/`, outside the repo, so every clone and worktree sha
    Service Accounts → New. Name it after the machine, for example `home-ops devbox`.
    Grant it **read** access to the `home-ops` vault only. Copy the token.
 2. **Export the token in your shell profile** (1Password's standard
-   `OP_SERVICE_ACCOUNT_TOKEN`), for example at the end of `~/.bashrc`:
+   `OP_SERVICE_ACCOUNT_TOKEN`). On Debian/Ubuntu, `~/.bashrc` stops early for
+   non-interactive shells (`case $- in ... return`), so put the line **above** that guard:
    ```sh
    export OP_SERVICE_ACCOUNT_TOKEN="ops_..."
    ```
