@@ -1,0 +1,40 @@
+---
+# FileBrowser Quantum. Internal only, no login, read/write on the media share.
+# Stateless: settings come from this file and the search index is rebuilt on
+# start, so there's no volume to back up.
+http:
+  port: 8080
+
+server:
+  disableUpdateCheck: true # Renovate handles updates
+  cacheDir: /cache
+  database:
+    path: /data/database.sqlite
+  logging:
+    - levels: "info|warning|error"
+  filesystem:
+    # Group-writable, so the *arr apps can still change what's created here.
+    createFilePermission: "664"
+    createDirectoryPermission: "775"
+  sources:
+    - path: /srv
+      name: media
+      config:
+        defaultEnabled: true
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          delete: true
+          create: true
+          configured: true
+
+auth:
+  methods:
+    noauth: true
+    password:
+      enabled: false
+
+frontend:
+  name: Files
+  disableDefaultLinks: true
