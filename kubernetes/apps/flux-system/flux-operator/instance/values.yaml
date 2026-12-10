@@ -1,8 +1,9 @@
 ---
 instance:
   distribution:
-    # renovate: datasource=github-releases depName=controlplaneio-fluxcd/distribution
-    version: 2.5.1
+    # Flux 2.7 is the newest release that supports Kubernetes 1.32. Flux 2.8+
+    # needs a newer Kubernetes; raise this after the Talos/Kubernetes upgrade.
+    version: 2.7.x
   cluster:
     networkPolicy: false
   components:
@@ -12,7 +13,7 @@ instance:
     - notification-controller
   sync:
     kind: GitRepository
-    url: https://github.com/unleashurgeek/home-ops
+    url: https://github.com/kylebartz/home-ops
     ref: refs/heads/main
     path: kubernetes/flux/cluster
     interval: 1h
