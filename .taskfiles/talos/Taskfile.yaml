@@ -34,10 +34,10 @@ tasks:
       - which curl jq minijinja-cli op talosctl
       - sh: test -f {{.TALOS_DIR}}/nodes/{{.NODE}}.yaml.j2
         msg: "No node file kubernetes/talos/nodes/{{.NODE}}.yaml.j2"
-      - sh: '{{if eq .SECRETS "op"}}{{.OP}} whoami >/dev/null 2>&1{{else}}true{{end}}'
+      - sh: '{{if eq .SECRETS "op"}}op whoami >/dev/null 2>&1{{else}}true{{end}}'
         msg: "{{.OP_AUTH_MSG}}"
     cmd: >-
-      {{if eq .SECRETS "op"}}{{.OP}} inject -i {{.TALOS_DIR}}/secrets.op.yaml{{else}}talosctl gen secrets --force -o /dev/stdout{{end}}
+      {{if eq .SECRETS "op"}}op inject -i {{.TALOS_DIR}}/secrets.op.yaml{{else}}talosctl gen secrets --force -o /dev/stdout{{end}}
       | {{.MINIJINJA}} -f yaml
       -D schematic={{.SCHEMATIC}}
       -D talos_version={{.TALOS_VERSION}}
@@ -115,14 +115,14 @@ tasks:
   gen-talosconfig:
     desc: Write a talosconfig from the secrets bundle in 1Password
     preconditions:
-      - sh: "{{.OP}} whoami >/dev/null 2>&1"
+      - sh: "op whoami >/dev/null 2>&1"
         msg: "{{.OP_AUTH_MSG}}"
     vars:
       IPS:
         sh: "cat {{.TALOS_DIR}}/nodes/*.yaml.j2 | sed -n 's/^# ip: //p' | xargs"
     cmds:
       - >-
-        {{.OP}} inject -i {{.TALOS_DIR}}/secrets.op.yaml
+        op inject -i {{.TALOS_DIR}}/secrets.op.yaml
         | talosctl gen config main https://192.168.1.100:6443 --with-secrets /dev/stdin
         --output-types talosconfig --output "${TALOSCONFIG}" --force
       - talosctl config endpoint {{.IPS}}

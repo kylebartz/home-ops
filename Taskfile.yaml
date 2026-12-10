@@ -23,9 +23,7 @@ vars:
     sh: echo "${HOME_OPS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/home-ops}"
   KUBECONFIG: "{{.CONFIG_DIR}}/kubeconfig"
   TALOSCONFIG: "{{.CONFIG_DIR}}/talosconfig"
-  # Every 1Password call goes through this wrapper (loads the service-account token).
-  OP: "{{.ROOT_DIR}}/scripts/op"
-  OP_AUTH_MSG: '1Password CLI is not authenticated. Save a service-account token to {{.CONFIG_DIR}}/op-token (see README "Workstation setup"), or run: eval $(op signin)'
+  OP_AUTH_MSG: '1Password CLI is not authenticated. Export OP_SERVICE_ACCOUNT_TOKEN (see README "Workstation setup"), or run: eval $(op signin)'
 
 env:
   HOME_OPS_CONFIG_DIR: "{{.CONFIG_DIR}}"
@@ -41,7 +39,7 @@ tasks:
     desc: Set up this machine - write talosconfig and kubeconfig to the config dir from 1Password
     preconditions:
       - which op talosctl kubectl jq minijinja-cli
-      - sh: "{{.OP}} whoami >/dev/null 2>&1"
+      - sh: "op whoami >/dev/null 2>&1"
         msg: "{{.OP_AUTH_MSG}}"
     cmds:
       - install -d -m 700 "{{.CONFIG_DIR}}"

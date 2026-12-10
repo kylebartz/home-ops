@@ -33,9 +33,10 @@ propose mise, just, or similar replacements.
 - `task setup` (human-only) writes those two files from 1Password. If
   kubectl/talosctl fail with missing or expired credentials, ask the user to
   run it; see README "Workstation setup".
-- Tasks call 1Password through `scripts/op`, which loads a service-account
-  token from `~/.config/home-ops/op-token`. Agents must never run `op` or
-  `scripts/op`, or read that file.
+- 1Password auth is a service account: `OP_SERVICE_ACCOUNT_TOKEN` is exported
+  in the user's shell profile, so it is in your environment too. Never run
+  `op`, never print the environment (`env`, `printenv`, `set`, `/proc/*/environ`),
+  and never echo, log or pass that variable anywhere.
 - `task --list` shows every task. Taskfiles live in `.taskfiles/`.
 - CLI versions come from the nixpkgs pin in `flake.lock`. Keep `kubectl`
   within one minor of the cluster and `talosctl` matching the Talos version.
