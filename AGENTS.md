@@ -52,7 +52,7 @@ kubernetes/
                                         defaults for every HelmRelease (values.yaml)
   components/common                     namespace boilerplate (every namespace)
   components/volsync                    PVC + VolSync backup/restore wiring
-  flux/meta/repositories/               shared Helm/OCI sources (cluster-meta; being removed)
+  flux/meta/repositories/               HelmRepositories for charts not yet on OCI (cluster-meta)
   bootstrap/                            helmfile used only for a fresh cluster
   talos/                                Talos config templates (no secrets)
 .taskfiles/                             Taskfile includes (talos, flux, volsync, ...)
@@ -101,8 +101,9 @@ Ask first, and say what gets deleted, for any change that touches:
   `postBuild.substitute` for `APP` and `VOLSYNC_CAPACITY`.
 - Stateful apps add `components: [../../../../components/volsync]`. The PVC is
   named `${APP}` and restores from the latest backup on first creation.
-- App HelmReleases use bjw-s `app-template` via
-  `chartRef: {kind: OCIRepository, name: app-template, namespace: flux-system}`.
+- Each HelmRelease pulls its chart from its own `ocirepository.yaml` in the
+  same directory: `chartRef: {kind: OCIRepository, name: <release>}`. Apps use
+  bjw-s `app-template` from `oci://ghcr.io/bjw-s-labs/helm/app-template`.
 - Containers run as non-root (568:568) with a read-only root filesystem and
   all capabilities dropped unless the app needs otherwise.
 - Pin image tags. Keep a digest where one is already used; Renovate maintains

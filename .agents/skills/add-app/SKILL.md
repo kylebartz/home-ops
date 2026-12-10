@@ -23,6 +23,7 @@ kubernetes/apps/<ns>/<app>/
   ks.yaml
   app/
     kustomization.yaml
+    ocirepository.yaml
     helmrelease.yaml
     externalsecret.yaml   # only if it needs secrets
 ```
@@ -44,9 +45,15 @@ Copy `kubernetes/apps/home/actual/ks.yaml` and change:
 Stateless apps drop the `components:` block, `rook-ceph-cluster`, and
 `VOLSYNC_CAPACITY`.
 
+### ocirepository.yaml
+
+Copy `kubernetes/apps/home/actual/app/ocirepository.yaml` and set
+`metadata.name` to the app. List it in `app/kustomization.yaml` before
+`helmrelease.yaml`.
+
 ### helmrelease.yaml
 
-- `chartRef: {kind: OCIRepository, name: app-template, namespace: flux-system}`
+- `chartRef: {kind: OCIRepository, name: <app>}`
 - Pin the image `tag` to a release, not `latest`.
 - Keep the security defaults from `actual`: `runAsNonRoot`, 568:568,
   `readOnlyRootFilesystem: true`, drop all capabilities. Mount an `emptyDir`

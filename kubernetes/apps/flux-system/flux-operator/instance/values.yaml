@@ -96,20 +96,6 @@ instance:
         target:
           kind: Deployment
           name: source-controller
-      # Enable Helm repositories caching (drop once every chart comes from OCI)
-      - patch: |
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --helm-cache-max-size=10
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --helm-cache-ttl=60m
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --helm-cache-purge-interval=5m
-        target:
-          kind: Deployment
-          name: source-controller
       # Flux near OOM detection for Helm, and no chart digest in release versions
       - patch: |
           - op: add
