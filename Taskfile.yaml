@@ -46,12 +46,11 @@ tasks:
       - install -d -m 700 "{{.CONFIG_DIR}}"
       - task: talos:gen-talosconfig
         silent: true
-      - echo "✓ talosconfig  {{.TALOSCONFIG}}"
       - task: talos:kubeconfig
         silent: true
-      - echo "✓ kubeconfig   {{.KUBECONFIG}}"
-      - talosctl version --short >/dev/null
-      - echo "✓ cluster      $(kubectl get nodes --no-headers | grep -cw Ready)/$(kubectl get nodes --no-headers | wc -l) nodes Ready"
+      - talosctl version --short >/dev/null && echo "talosctl - OK ({{.TALOSCONFIG}})"
+      - kubectl get nodes
+      - echo "kubectl - OK ({{.KUBECONFIG}})"
 
   noop:
     internal: true
