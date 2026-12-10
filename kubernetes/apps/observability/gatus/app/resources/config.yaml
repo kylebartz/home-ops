@@ -41,6 +41,20 @@ endpoints:
       insecure: true
     conditions: ["[CONNECTED] == true"]
 
+  # qBittorrent only reports "connected" when the whole VPN chain works: gluetun
+  # tunnel up, Proton port forwarded, and peers reaching it through the tunnel.
+  # Its web UI keeps answering 200 when the tunnel is down, so the ingress check
+  # alone can't catch a dead VPN (e.g. the yearly Proton WireGuard key expiry).
+  # qBittorrent skips auth for in-cluster clients (WebUI AuthSubnetWhitelist).
+  - name: qBittorrent VPN
+    group: downloads
+    url: http://qbittorrent.downloads.svc.cluster.local:8080/api/v2/transfer/info
+    interval: 2m
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].connection_status == connected"
+      - "[BODY].dht_nodes > 0"
+
 metrics: true
 
 storage:
