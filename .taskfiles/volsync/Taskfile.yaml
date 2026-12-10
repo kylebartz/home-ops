@@ -4,6 +4,8 @@ version: "3"
 
 vars:
   VOLSYNC_TASK_RESOURCES_DIR: "{{.ROOT_DIR}}/.taskfiles/volsync/resources"
+  # --env exposes ENV to templates; -a none stops YAML values being JSON-quoted.
+  MINIJINJA: minijinja-cli --env --strict -a none
 
 tasks:
 
@@ -76,7 +78,7 @@ tasks:
       - kubectl --namespace {{.NS}} scale {{.CONTROLLER}}/{{.APP}} --replicas 0
       - kubectl --namespace {{.NS}} wait pod --for=delete --selector="app.kubernetes.io/name={{.APP}}" --timeout=5m
       # Restore
-      - minijinja-cli {{.VOLSYNC_RESOURCES_DIR}}/replicationdestination.yaml.j2 | kubectl apply --server-side --filename -
+      - "{{.MINIJINJA}} {{.VOLSYNC_TASK_RESOURCES_DIR}}/replicationdestination.yaml.j2 | kubectl apply --server-side --filename -"
       - until kubectl --namespace {{.NS}} get job/volsync-dst-{{.APP}}-manual &>/dev/null; do sleep 5; done
       - kubectl --namespace {{.NS}} wait job/volsync-dst-{{.APP}}-manual --for=condition=complete --timeout=120m
       - kubectl --namespace {{.NS}} delete replicationdestination {{.APP}}-manual
@@ -106,5 +108,55 @@ tasks:
     requires:
       vars: [APP, PREVIOUS]
     preconditions:
-      - test -f {{.VOLSYNC_RESOURCES_DIR}}/replicationdestination.yaml.j2
+      - test -f {{.VOLSYNC_TASK_RESOURCES_DIR}}/replicationdestination.yaml.j2
       - which flux kubectl minijinja-cli
+
+  list-repo:
+    desc: List snapshots in a removed app's restic repo [APP=required] [DEST=b2|minio]
+    requires:
+      vars: [APP, DEST]
+    preconditions:
+      - sh: '[[ "{{.DEST}}" == "b2" || "{{.DEST}}" == "minio" ]]'
+        msg: DEST must be b2 or minio
+      - which kubectl minijinja-cli
+    cmds:
+      - task: repo-run
+        vars: {APP: "{{.APP}}", DEST: "{{.DEST}}", MODE: list}
+
+  delete-repo:
+    desc: Permanently delete a removed app's restic repo [APP=required] [DEST=b2|minio] [CONFIRM=<app>]
+    requires:
+      vars: [APP, DEST, CONFIRM]
+    preconditions:
+      - sh: '[[ "{{.CONFIRM}}" == "{{.APP}}" ]]'
+        msg: Set CONFIRM to the app name to delete its {{.DEST}} repo
+      - sh: '[[ "{{.DEST}}" == "b2" || "{{.DEST}}" == "minio" ]]'
+        msg: DEST must be b2 or minio
+      - sh: '! compgen -G "{{.K8S_DIR}}/apps/*/{{.APP}}" >/dev/null'
+        msg: "{{.APP}} still exists under kubernetes/apps; remove the app first"
+      - sh: '! kubectl get replicationsources -A -o name | grep -qE "/{{.APP}}(-[a-z0-9]+)?$"'
+        msg: "A ReplicationSource for {{.APP}} still exists in the cluster"
+      - which kubectl minijinja-cli
+    cmds:
+      - task: repo-run
+        vars: {APP: "{{.APP}}", DEST: "{{.DEST}}", MODE: list}
+      - task: repo-run
+        vars: {APP: "{{.APP}}", DEST: "{{.DEST}}", MODE: delete}
+
+  repo-run:
+    internal: true
+    vars:
+      NAME: repo-{{.MODE}}-{{.APP}}-{{.DEST}}
+    env:
+      APP: "{{.APP}}"
+      DEST: "{{.DEST}}"
+      MODE: "{{.MODE}}"
+      NAME: "{{.NAME}}"
+    cmds:
+      - defer: kubectl --namespace storage delete pod/{{.NAME}} externalsecret/{{.NAME}} --ignore-not-found --wait=false
+      - "{{.MINIJINJA}} {{.VOLSYNC_TASK_RESOURCES_DIR}}/repo-externalsecret.yaml.j2 | kubectl apply --server-side --filename -"
+      - kubectl --namespace storage wait externalsecret/{{.NAME}} --for=condition=Ready --timeout=2m
+      - "{{.MINIJINJA}} {{.VOLSYNC_TASK_RESOURCES_DIR}}/repo-pod.yaml.j2 | kubectl apply --server-side --filename -"
+      - until [[ "$(kubectl --namespace storage get pod/{{.NAME}} -o jsonpath='{.status.phase}')" =~ ^(Succeeded|Failed)$ ]]; do sleep 3; done
+      - kubectl --namespace storage logs pod/{{.NAME}}
+      - '[[ "$(kubectl --namespace storage get pod/{{.NAME}} -o jsonpath=''{.status.phase}'')" == "Succeeded" ]]'

@@ -1,0 +1,72 @@
+---
+# One-shot pod for volsync:list-repo (MODE=list, restic) and
+# volsync:delete-repo (MODE=delete, rclone).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ ENV.NAME }}
+  namespace: storage
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 568
+    runAsGroup: 568
+    fsGroup: 568
+  containers:
+    - name: main
+{%- if ENV.MODE == "list" %}
+      image: quay.io/backube/volsync:0.12.1
+      command:
+        - sh
+        - -c
+        - restic snapshots --no-lock && restic stats --no-lock --mode raw-data
+{%- else %}
+      # renovate: datasource=docker depName=rclone/rclone
+      image: docker.io/rclone/rclone:1.76.0
+      command:
+        - sh
+        - -c
+        - |
+          set -eu
+          r="${RESTIC_REPOSITORY#s3:}"
+          scheme="${r%%://*}"
+          rest="${r#*://}"
+          host="${rest%%/*}"
+          path="${rest#*/}"
+          # Only ever delete <bucket>/<...>/<APP>, never a bucket root.
+          case "$path" in
+            */"$APP") ;;
+            *) echo "refusing: repository path does not end in /$APP"; exit 1 ;;
+          esac
+          export RCLONE_CONFIG_REPO_TYPE=s3
+          export RCLONE_CONFIG_REPO_PROVIDER=Other
+          export RCLONE_CONFIG_REPO_ENDPOINT="$scheme://$host"
+          export RCLONE_CONFIG_REPO_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID"
+          export RCLONE_CONFIG_REPO_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY"
+          echo "deleting repo:$path"
+          rclone size "repo:$path"
+          rclone purge "repo:$path"
+          echo "deleted repo:$path"
+{%- endif %}
+      env:
+        - name: APP
+          value: {{ ENV.APP }}
+        - name: HOME
+          value: /tmp
+        - name: RESTIC_CACHE_DIR
+          value: /tmp/cache
+      envFrom:
+        - secretRef:
+            name: {{ ENV.NAME }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+  volumes:
+    - name: tmp
+      emptyDir: {}

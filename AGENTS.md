@@ -124,6 +124,7 @@ Task workflows live in `.agents/skills/<name>/SKILL.md`:
 
 - `cluster-health`: read-only health sweep (Flux, pods, Ceph, backups, alerts)
 - `add-app`: scaffold a new app the way this repo expects
+- `remove-app`: remove an app, keep its backups 30 days, then delete them
 - `renovate-review`: review a Renovate PR
 
 ## Current state
