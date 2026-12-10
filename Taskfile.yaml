@@ -37,6 +37,7 @@ tasks:
 
   setup:
     desc: Set up this machine - write talosconfig and kubeconfig to the config dir from 1Password
+    silent: true
     preconditions:
       - which op talosctl kubectl jq minijinja-cli
       - sh: "op whoami >/dev/null 2>&1"
@@ -44,10 +45,13 @@ tasks:
     cmds:
       - install -d -m 700 "{{.CONFIG_DIR}}"
       - task: talos:gen-talosconfig
+        silent: true
+      - echo "✓ talosconfig  {{.TALOSCONFIG}}"
       - task: talos:kubeconfig
-      - talosctl version --short >/dev/null && echo "talosctl - OK ({{.TALOSCONFIG}})"
-      - kubectl get nodes
-      - echo "kubectl - OK ({{.KUBECONFIG}})"
+        silent: true
+      - echo "✓ kubeconfig   {{.KUBECONFIG}}"
+      - talosctl version --short >/dev/null
+      - echo "✓ cluster      $(kubectl get nodes --no-headers | grep -cw Ready)/$(kubectl get nodes --no-headers | wc -l) nodes Ready"
 
   noop:
     internal: true
