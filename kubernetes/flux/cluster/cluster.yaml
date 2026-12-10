@@ -25,7 +25,10 @@ metadata:
 spec:
   interval: 10m
   path: ./kubernetes/apps
-  prune: true
+  # Temporarily off: the next PR makes the flux-system Kustomization sync
+  # kubernetes/apps directly and removes this object. With prune off, deleting
+  # it leaves its apps in place for flux-system to adopt instead of deleting them.
+  prune: false
   sourceRef:
     kind: GitRepository
     name: flux-system
