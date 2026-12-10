@@ -34,6 +34,11 @@ spec:
         name: internal
         default: true
         controllerValue: k8s.io/internal
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            group: internal
+            conditions:
+              - "[STATUS] == 200"
       admissionWebhooks:
         objectSelector:
           matchExpressions:

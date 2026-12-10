@@ -1,0 +1,14 @@
+---
+# Gatus keeps its check history in SQLite. Node-local storage on purpose: the
+# history is nice to have, not worth a Ceph volume (Prometheus keeps the
+# metrics either way).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gatus
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: local-hostpath

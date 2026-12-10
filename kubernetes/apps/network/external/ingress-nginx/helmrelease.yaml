@@ -34,6 +34,15 @@ spec:
         name: external
         default: false
         controllerValue: k8s.io/external
+        annotations:
+          # Resolve through public DNS so the check goes the way the internet
+          # does: Cloudflare, the tunnel, then the external ingress.
+          gatus.home-operations.com/endpoint: |-
+            group: external
+            client:
+              dns-resolver: tcp://1.1.1.1:53
+            conditions:
+              - "[STATUS] == 200"
       admissionWebhooks:
         objectSelector:
           matchExpressions:
