@@ -34,10 +34,10 @@ tasks:
       - which curl jq minijinja-cli op talosctl
       - sh: test -f {{.TALOS_DIR}}/nodes/{{.NODE}}.yaml.j2
         msg: "No node file kubernetes/talos/nodes/{{.NODE}}.yaml.j2"
-      - sh: '{{if eq .SECRETS "op"}}op whoami >/dev/null{{else}}true{{end}}'
-        msg: "1Password CLI is not signed in. Run: eval $(op signin)  (or enable the desktop app CLI integration)"
+      - sh: '{{if eq .SECRETS "op"}}{{.OP}} whoami >/dev/null 2>&1{{else}}true{{end}}'
+        msg: "{{.OP_AUTH_MSG}}"
     cmd: >-
-      {{if eq .SECRETS "op"}}op inject -i {{.TALOS_DIR}}/secrets.op.yaml{{else}}talosctl gen secrets --force -o /dev/stdout{{end}}
+      {{if eq .SECRETS "op"}}{{.OP}} inject -i {{.TALOS_DIR}}/secrets.op.yaml{{else}}talosctl gen secrets --force -o /dev/stdout{{end}}
       | {{.MINIJINJA}} -f yaml
       -D schematic={{.SCHEMATIC}}
       -D talos_version={{.TALOS_VERSION}}
@@ -115,28 +115,28 @@ tasks:
   gen-talosconfig:
     desc: Write a talosconfig from the secrets bundle in 1Password
     preconditions:
-      - sh: op whoami >/dev/null
-        msg: "1Password CLI is not signed in. Run: eval $(op signin)  (or enable the desktop app CLI integration)"
+      - sh: "{{.OP}} whoami >/dev/null 2>&1"
+        msg: "{{.OP_AUTH_MSG}}"
     vars:
       IPS:
         sh: "cat {{.TALOS_DIR}}/nodes/*.yaml.j2 | sed -n 's/^# ip: //p' | xargs"
     cmds:
       - >-
-        op inject -i {{.TALOS_DIR}}/secrets.op.yaml
+        {{.OP}} inject -i {{.TALOS_DIR}}/secrets.op.yaml
         | talosctl gen config main https://192.168.1.100:6443 --with-secrets /dev/stdin
         --output-types talosconfig --output "${TALOSCONFIG}" --force
       - talosctl config endpoint {{.IPS}}
       - talosctl config node {{.IPS}}
 
   kubeconfig:
-    desc: Generates the kubeconfig from talos
+    desc: Write the kubeconfig (cluster admin) from Talos
     vars:
       NODE:
         sh: talosctl config info --output json | jq --exit-status --raw-output '.endpoints[]' | shuf -n 1
     preconditions:
       - which jq talosctl
       - talosctl --nodes {{.NODE}} get machineconfig
-    cmd: talosctl kubeconfig --nodes {{.NODE}} --force --force-context-name main {{.K8S_DIR}}
+    cmd: talosctl kubeconfig --nodes {{.NODE}} --force --force-context-name main "${KUBECONFIG}"
 
   reboot-node:
     desc: Reboot Talos on a single node [NODE=required] [MODE=powercycle]

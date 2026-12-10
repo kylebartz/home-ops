@@ -14,6 +14,36 @@
 * terraform: https://developer.hashicorp.com/terraform/install
 * https://github.com/sachaos/viddy
 
+# Workstation setup
+
+The Nix dev shell (`direnv allow`) provides the tools above. All secrets come from the
+`home-ops` vault in 1Password. Per-machine credentials (`talosconfig`, `kubeconfig`
+and the 1Password token) live in `~/.config/home-ops/`, outside the repo, so every
+clone and worktree shares them.
+
+1. **Create a 1Password service account (once).** In 1Password, go to Developer →
+   Service Accounts → New. Name it after the machine, for example `home-ops devbox`.
+   Grant it **read** access to the `home-ops` vault only. Copy the token.
+2. **Save the token on the machine.** It is read only by `scripts/op`, which the tasks
+   use. It is never exported into your shell.
+   ```sh
+   install -d -m 700 ~/.config/home-ops
+   (umask 077; read -rsp "Token: " t && printf '%s' "$t" > ~/.config/home-ops/op-token; echo)
+   ```
+3. **Clone and set up:**
+   ```sh
+   git clone https://github.com/kylebartz/home-ops && cd home-ops
+   direnv allow
+   task setup     # writes ~/.config/home-ops/{talosconfig,kubeconfig} and checks both
+   ```
+
+Re-run `task setup` when the cluster certificates expire (about yearly) or after a
+cluster rebuild. Without a service account, `eval $(op signin)` works too, but the
+session expires after 30 minutes idle.
+
+To revoke a machine, delete its service account in 1Password and remove
+`~/.config/home-ops/`.
+
 # Insipration
 * https://github.com/JJGadgets/Biohazard/tree/main
 * https://github.com/bjw-s/home-ops/tree/main

@@ -34,7 +34,7 @@ task talos:diff-node NODE=nero       # dry-run apply: what would change on the n
 task talos:apply-node NODE=nero      # apply (asks first)
 task talos:upgrade-node NODE=nero    # upgrade Talos to TALOS_VERSION (normally the upgrade controller does this)
 task talos:upgrade-k8s               # upgrade Kubernetes to KUBERNETES_VERSION
-task talos:gen-talosconfig           # rebuild talosconfig from the bundle
+task talos:gen-talosconfig           # rebuild talosconfig from the bundle (`task setup` runs this and talos:kubeconfig)
 task talos:render-config NODE=nero   # print the full config (contains secrets)
 ```
 

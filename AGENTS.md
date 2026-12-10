@@ -27,8 +27,15 @@ GitOps definition of a 3-node homelab Kubernetes cluster. Flux reconciles
 The dev environment is the Nix flake + direnv + Taskfile. These stay; don't
 propose mise, just, or similar replacements.
 
-- `direnv allow` loads the flake dev shell and sets `KUBECONFIG`,
-  `TALOSCONFIG`, and `SOPS_AGE_KEY_FILE`.
+- `direnv allow` loads the flake dev shell and sets `KUBECONFIG` and
+  `TALOSCONFIG` (both in `~/.config/home-ops/`, shared by every clone and
+  worktree) and `SOPS_AGE_KEY_FILE`.
+- `task setup` (human-only) writes those two files from 1Password. If
+  kubectl/talosctl fail with missing or expired credentials, ask the user to
+  run it; see README "Workstation setup".
+- Tasks call 1Password through `scripts/op`, which loads a service-account
+  token from `~/.config/home-ops/op-token`. Agents must never run `op` or
+  `scripts/op`, or read that file.
 - `task --list` shows every task. Taskfiles live in `.taskfiles/`.
 - CLI versions come from the nixpkgs pin in `flake.lock`. Keep `kubectl`
   within one minor of the cluster and `talosctl` matching the Talos version.
@@ -77,8 +84,8 @@ Ask first, and say what gets deleted, for any change that touches:
 ### Secrets
 
 - Never commit credentials, kubeconfig, talosconfig, rendered Talos configs,
-  or age keys. `kubernetes/talos/talsecret.yaml` and `secrets.env` are a known
-  leak being rotated; don't copy values from them anywhere.
+  or age keys. The repo holds only `op://` references; values come from the
+  `home-ops` vault in 1Password.
 - App secrets: an `ExternalSecret` against the `onepassword`
   `ClusterSecretStore`, with the 1Password item named after the app.
 - Never print secret values in output, PR descriptions, or commit messages.
