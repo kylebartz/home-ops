@@ -14,7 +14,7 @@ tasks:
       - which uvx helm kustomize
     cmd: >-
       {{.FLUX_LOCAL}} test --enable-helm --all-namespaces
-      --path {{.K8S_DIR}}/flux/cluster -v
+      --path {{.K8S_DIR}}/apps -v
 
   diff:
     desc: Diff rendered resources against origin/main [RES=helmrelease|kustomization]
@@ -31,8 +31,8 @@ tasks:
       - defer: git worktree remove --force {{.BASE_DIR}}
       - >-
         {{.FLUX_LOCAL}} diff {{.RES}} --unified 6 --all-namespaces
-        --path {{.K8S_DIR}}/flux/cluster
-        --path-orig {{.BASE_DIR}}/kubernetes/flux/cluster
+        --path {{.K8S_DIR}}/apps
+        --path-orig {{.BASE_DIR}}/kubernetes/apps
         --strip-attrs "helm.sh/chart,checksum/config,app.kubernetes.io/version,chart"
         --sources flux-system
 

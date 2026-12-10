@@ -6,6 +6,8 @@ instance:
     version: 2.7.x
   cluster:
     networkPolicy: false
+    # Concurrency 10 and resource limits for kustomize/helm-controller
+    size: medium
   components:
     - source-controller
     - kustomize-controller
@@ -15,7 +17,7 @@ instance:
     kind: GitRepository
     url: https://github.com/kylebartz/home-ops
     ref: refs/heads/main
-    path: kubernetes/flux/cluster
+    path: kubernetes/apps
     interval: 1h
   commonMetadata:
     labels:
@@ -33,39 +35,50 @@ instance:
         target:
           group: kustomize.toolkit.fluxcd.io
           kind: Kustomization
-      # Increase the number of workers
+      # Defaults for every app Kustomization, and for every HelmRelease they create
       - patch: |
           - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --concurrent=10
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --requeue-dependency=5s
+            path: /spec/patches
+            value:
+              - patch: |-
+                  apiVersion: kustomize.toolkit.fluxcd.io/v1
+                  kind: Kustomization
+                  metadata:
+                    name: _
+                  spec:
+                    patches:
+                      - patch: |-
+                          apiVersion: helm.toolkit.fluxcd.io/v2
+                          kind: HelmRelease
+                          metadata:
+                            name: _
+                          spec:
+                            install:
+                              crds: CreateReplace
+                              strategy:
+                                name: RetryOnFailure
+                            rollback:
+                              cleanupOnFail: true
+                            upgrade:
+                              cleanupOnFail: true
+                              crds: CreateReplace
+                              strategy:
+                                name: RemediateOnFailure
+                              remediation:
+                                retries: 2
+                        target:
+                          group: helm.toolkit.fluxcd.io
+                          kind: HelmRelease
+                    retryInterval: 2m
+                target:
+                  group: kustomize.toolkit.fluxcd.io
+                  kind: Kustomization
         target:
-          kind: Deployment
-          name: (kustomize-controller|helm-controller|source-controller)
-      # Increase the memory limits
-      - patch: |
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: all
-          spec:
-            template:
-              spec:
-                containers:
-                  - name: manager
-                    resources:
-                      limits:
-                        memory: 2Gi
-        target:
-          kind: Deployment
-          name: (kustomize-controller|helm-controller|source-controller)
+          group: kustomize.toolkit.fluxcd.io
+          kind: Kustomization
+          name: flux-system
       # Enable in-memory kustomize builds
       - patch: |
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --concurrent=20
           - op: replace
             path: /spec/template/spec/volumes/0
             value:
@@ -75,7 +88,15 @@ instance:
         target:
           kind: Deployment
           name: kustomize-controller
-      # Enable Helm repositories caching
+      # Cache Secrets and ConfigMaps
+      - patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --feature-gates=CacheSecretsAndConfigMaps=true
+        target:
+          kind: Deployment
+          name: source-controller
+      # Enable Helm repositories caching (drop once every chart comes from OCI)
       - patch: |
           - op: add
             path: /spec/template/spec/containers/0/args/-
@@ -89,11 +110,11 @@ instance:
         target:
           kind: Deployment
           name: source-controller
-      # Flux near OOM detection for Helm
+      # Flux near OOM detection for Helm, and no chart digest in release versions
       - patch: |
           - op: add
             path: /spec/template/spec/containers/0/args/-
-            value: --feature-gates=OOMWatch=true
+            value: --feature-gates=OOMWatch=true,DisableChartDigestTracking=true
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --oom-watch-memory-threshold=95
@@ -103,3 +124,19 @@ instance:
         target:
           kind: Deployment
           name: helm-controller
+      # Reconcile when a referenced ConfigMap or Secret changes
+      - patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --watch-configs-label-selector=owner!=helm
+        target:
+          kind: Deployment
+          name: (helm-controller|kustomize-controller)
+      # Cancel health checks on new Kustomization revisions
+      - patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --feature-gates=CancelHealthCheckOnNewRevision=true
+        target:
+          kind: Deployment
+          name: kustomize-controller
