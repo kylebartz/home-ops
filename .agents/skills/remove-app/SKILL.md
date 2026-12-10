@@ -45,7 +45,7 @@ task volsync:list-repo APP=<app> DEST=minio
   `kubernetes/apps/<ns>/kustomization.yaml`.
 - Check nothing else references it: `grep -rn <app> kubernetes/` (other apps'
   `dependsOn`, ingress links, Gatus/homepage entries, network policies).
-- `task flux:test` and `task flux:diff RES=kustomization`. The diff should
+- `task flux:test` and `task flux:diff`. The diff should
   only remove the app.
 - The PR body must contain a **Backups** section:
 

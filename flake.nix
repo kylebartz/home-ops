@@ -29,12 +29,38 @@
       };
 
       kubectl = krew2nix.packages.${system}.kubectl;
+
+      # Renders and diffs the Flux tree offline (replaces flux-local). Not in
+      # nixpkgs, and it needs a newer Go than the pinned nixpkgs, so this
+      # installs the release build. Hashes are the release's published .sha256;
+      # bump version and hashes together (Renovate does not update this file).
+      flateVersion = "0.8.2";
+      flate = let
+        platforms = {
+          x86_64-linux = {suffix = "linux_amd64"; hash = "sha256-BKzn6uOn9O07NjbOCK619RRoZkdlAQBcgg773gZW8qE=";};
+          aarch64-linux = {suffix = "linux_arm64"; hash = "sha256-9zl+xPC8XdSQYZSXM4wEsHcaWYFMh1vhBN733Dwm50E=";};
+          x86_64-darwin = {suffix = "darwin_amd64"; hash = "sha256-HXci3DW7xzWzO6iKkM4uQSPCXRb1CD6lxp6wCcmhbCQ=";};
+          aarch64-darwin = {suffix = "darwin_arm64"; hash = "sha256-zGTBDjFdFjBmcZqWLjKE2UbqfHlPCTzAbkdGTAVkKas=";};
+        };
+        platform = platforms.${system};
+      in
+        pkgs.stdenvNoCC.mkDerivation {
+          pname = "flate";
+          version = flateVersion;
+          src = pkgs.fetchurl {
+            url = "https://github.com/home-operations/flate/releases/download/v${flateVersion}/flate_${flateVersion}_${platform.suffix}.tar.gz";
+            inherit (platform) hash;
+          };
+          sourceRoot = ".";
+          installPhase = "install -Dm755 flate $out/bin/flate";
+        };
     in {
       devShells.default = pkgs.mkShell {
         packages = with pkgs; [
           _1password-cli
           age
           cloudflared
+          flate
           fluxcd
           go-task
           gum
@@ -54,7 +80,6 @@
           moreutils
           talosctl
           sops
-          uv
           stern
           viddy
           yq
