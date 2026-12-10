@@ -48,10 +48,11 @@ kubernetes/
   apps/<namespace>/<app>/ks.yaml        Flux Kustomization for one app
   apps/<namespace>/<app>/app/           HelmRelease + kustomization.yaml (+ extras)
   apps/<namespace>/kustomization.yaml   lists every ks.yaml in the namespace
+  apps/flux-system/flux-operator/instance  Flux install; Flux syncs kubernetes/apps and sets
+                                        defaults for every HelmRelease (values.yaml)
   components/common                     namespace boilerplate (every namespace)
   components/volsync                    PVC + VolSync backup/restore wiring
-  flux/cluster/cluster.yaml             root Kustomizations (cluster-meta, cluster-apps)
-  flux/meta/repositories/               Helm, OCI, and Git sources
+  flux/meta/repositories/               shared Helm/OCI sources (cluster-meta; being removed)
   bootstrap/                            helmfile used only for a fresh cluster
   talos/                                Talos config templates (no secrets)
 .taskfiles/                             Taskfile includes (talos, flux, volsync, ...)
@@ -78,7 +79,7 @@ Ask first, and say what gets deleted, for any change that touches:
 
 - PVCs, StorageClasses, or anything under `kubernetes/apps/rook-ceph/`
 - VolSync settings (`components/volsync`, `VOLSYNC_*` substitutions)
-- Removing an app or a `ks.yaml`. `cluster-apps` and app Kustomizations use
+- Removing an app or a `ks.yaml`. `flux-system` and app Kustomizations use
   `prune: true`, so removal deletes the app's PVCs.
 - Renaming an app, namespace, or Flux Kustomization (also a delete + create)
 

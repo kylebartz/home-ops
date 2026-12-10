@@ -5,6 +5,7 @@ kind: Kustomization
 namespace: flux-system
 resources:
   - ./flux-operator/ks.yaml
+  - ./flux-repositories/ks.yaml
 components:
   - ../../components/common
   - ../../components/sops

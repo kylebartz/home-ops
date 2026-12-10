@@ -64,7 +64,7 @@ task volsync:list-repo APP=<app> DEST=minio
 
 ```sh
 flux reconcile source git flux-system -n flux-system
-flux reconcile ks cluster-apps -n flux-system
+flux reconcile ks flux-system -n flux-system
 kubectl get all,pvc,externalsecret,replicationsource -n <ns> | grep <app>
 kubectl get volumesnapshot -A | grep <app>
 ```
