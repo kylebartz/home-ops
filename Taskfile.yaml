@@ -17,10 +17,16 @@ includes:
 
 vars:
   K8S_DIR: "{{.ROOT_DIR}}/kubernetes"
-  KUBECONFIG: "{{.K8S_DIR}}/kubeconfig"
-  TALOSCONFIG: "{{.K8S_DIR}}/talos/clusterconfig/talosconfig"
+  # Per-machine credentials live outside the repo, so every clone and worktree
+  # shares them. `task setup` creates them.
+  CONFIG_DIR:
+    sh: echo "${HOME_OPS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/home-ops}"
+  KUBECONFIG: "{{.CONFIG_DIR}}/kubeconfig"
+  TALOSCONFIG: "{{.CONFIG_DIR}}/talosconfig"
+  OP_AUTH_MSG: '1Password CLI is not authenticated. Export OP_SERVICE_ACCOUNT_TOKEN (see README "Workstation setup"), or run: eval $(op signin)'
 
 env:
+  HOME_OPS_CONFIG_DIR: "{{.CONFIG_DIR}}"
   KUBECONFIG: "{{.KUBECONFIG}}"
   TALOSCONFIG: "{{.TALOSCONFIG}}"
 
@@ -28,6 +34,23 @@ tasks:
   default:
     silent: true
     cmd: task --list
+
+  setup:
+    desc: Set up this machine - write talosconfig and kubeconfig to the config dir from 1Password
+    silent: true
+    preconditions:
+      - which op talosctl kubectl jq minijinja-cli
+      - sh: "op whoami >/dev/null 2>&1"
+        msg: "{{.OP_AUTH_MSG}}"
+    cmds:
+      - install -d -m 700 "{{.CONFIG_DIR}}"
+      - task: talos:gen-talosconfig
+        silent: true
+      - task: talos:kubeconfig
+        silent: true
+      - talosctl version --short >/dev/null && echo "talosctl - OK ({{.TALOSCONFIG}})"
+      - kubectl get nodes
+      - echo "kubectl - OK ({{.KUBECONFIG}})"
 
   noop:
     internal: true

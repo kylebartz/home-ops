@@ -79,9 +79,11 @@
           export BOOTSTRAP_DIR=$KUBERNETES_DIR/bootstrap
           export TALOS_DIR=$KUBERNETES_DIR/talos
 
-          # File Paths
-          export KUBECONFIG=$KUBERNETES_DIR/kubeconfig
-          export TALOSCONFIG=$TALOS_DIR/clusterconfig/talosconfig
+          # Per-machine credentials, shared by every clone and worktree.
+          # Created by `task setup`; see README "Workstation setup".
+          export HOME_OPS_CONFIG_DIR="''${HOME_OPS_CONFIG_DIR:-''${XDG_CONFIG_HOME:-$HOME/.config}/home-ops}"
+          export KUBECONFIG=$HOME_OPS_CONFIG_DIR/kubeconfig
+          export TALOSCONFIG=$HOME_OPS_CONFIG_DIR/talosconfig
           export SOPS_AGE_KEY_FILE=$FLAKE_ROOT/age.key
         '';
       };

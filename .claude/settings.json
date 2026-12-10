@@ -45,6 +45,9 @@
       "Bash(task talos:diff-node:*)",
       "Bash(task talos:gen-talosconfig)",
       "Bash(op:*)",
+      "Bash(task setup)",
+      "Bash(printenv:*)",
+      "Bash(env)",
       "Read(./age.key)",
       "Read(./*.agekey)"
     ]

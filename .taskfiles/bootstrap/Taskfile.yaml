@@ -32,7 +32,8 @@ tasks:
       - test -f "${KUBECONFIG}"
       - test -f {{.K8S_DIR}}/bootstrap/helmfile.yaml
       - test -f {{.K8S_DIR}}/bootstrap/resources.yaml.j2
-      - op user get --me
+      - sh: "op whoami >/dev/null 2>&1"
+        msg: "{{.OP_AUTH_MSG}}"
     cmds:
       - until kubectl wait nodes --for=condition=Ready=False --all --timeout=10m; do sleep 5; done
       - minijinja-cli "{{.K8S_DIR}}/bootstrap/resources.yaml.j2" | op inject | kubectl apply --server-side --filename -
