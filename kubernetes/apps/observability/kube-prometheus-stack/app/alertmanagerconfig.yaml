@@ -17,6 +17,15 @@ spec:
           - name: alertname
             value: InfoInhibitor
             matchType: =
+      # predict_linear on the Talos system disk fires on routine /var growth; formerly a silence-operator Silence
+      - receiver: "null"
+        matchers:
+          - name: alertname
+            value: CephNodeDiskspaceWarning
+            matchType: =
+          - name: device
+            value: /dev/sd.*
+            matchType: =~
       - receiver: discord
         matchers:
           - name: severity
