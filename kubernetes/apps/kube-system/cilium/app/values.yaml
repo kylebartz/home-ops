@@ -19,7 +19,6 @@ cluster:
   id: 1
 
 devices: enp+
-enableRuntimeDeviceDetection: true
 # enableIPv4BIGTCP: true
 
 endpointRoutes:
@@ -32,7 +31,8 @@ hubble:
 loadBalancer:
   algorithm: maglev
   mode: dsr
-localRedirectPolicy: true
+localRedirectPolicies:
+  enabled: true
 
 ipam:
   mode: kubernetes
