@@ -5,6 +5,17 @@
     # Pinned in flake.lock. Bump it together with the cluster so CLI versions
     # stay within one minor of Talos and Kubernetes.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Formatter tooling only. Kept apart from the pin above so formatter
+    # updates never move kubectl/talosctl.
+    nixpkgs-tools.url = "github:NixOS/nixpkgs/nixos-unstable";
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs-tools";
+    };
+    git-hooks = {
+      url = "github:cachix/git-hooks.nix";
+      inputs.nixpkgs.follows = "nixpkgs-tools";
+    };
     utils.url = "github:numtide/flake-utils";
     krew2nix = {
       url = "github:SabreOSS/krew2nix/inputs-krew-index";
@@ -18,6 +29,9 @@
   outputs = {
     self,
     nixpkgs,
+    nixpkgs-tools,
+    treefmt-nix,
+    git-hooks,
     utils,
     krew2nix,
     ...
@@ -30,6 +44,17 @@
 
       kubectl = krew2nix.packages.${system}.kubectl;
 
+      treefmt = treefmt-nix.lib.evalModule nixpkgs-tools.legacyPackages.${system} ./treefmt.nix;
+      pre-commit = git-hooks.lib.${system}.run {
+        src = ./.;
+        hooks.treefmt = {
+          enable = true;
+          package = treefmt.config.build.wrapper;
+          # treefmt locks its cache db; parallel batches fail to open it.
+          require_serial = true;
+        };
+      };
+
       # Renders and diffs the Flux tree offline (replaces flux-local). Not in
       # nixpkgs, and it needs a newer Go than the pinned nixpkgs, so this
       # installs the release build. Hashes are the release's published .sha256;
@@ -37,10 +62,22 @@
       flateVersion = "0.8.2";
       flate = let
         platforms = {
-          x86_64-linux = {suffix = "linux_amd64"; hash = "sha256-BKzn6uOn9O07NjbOCK619RRoZkdlAQBcgg773gZW8qE=";};
-          aarch64-linux = {suffix = "linux_arm64"; hash = "sha256-9zl+xPC8XdSQYZSXM4wEsHcaWYFMh1vhBN733Dwm50E=";};
-          x86_64-darwin = {suffix = "darwin_amd64"; hash = "sha256-HXci3DW7xzWzO6iKkM4uQSPCXRb1CD6lxp6wCcmhbCQ=";};
-          aarch64-darwin = {suffix = "darwin_arm64"; hash = "sha256-zGTBDjFdFjBmcZqWLjKE2UbqfHlPCTzAbkdGTAVkKas=";};
+          x86_64-linux = {
+            suffix = "linux_amd64";
+            hash = "sha256-BKzn6uOn9O07NjbOCK619RRoZkdlAQBcgg773gZW8qE=";
+          };
+          aarch64-linux = {
+            suffix = "linux_arm64";
+            hash = "sha256-9zl+xPC8XdSQYZSXM4wEsHcaWYFMh1vhBN733Dwm50E=";
+          };
+          x86_64-darwin = {
+            suffix = "darwin_amd64";
+            hash = "sha256-HXci3DW7xzWzO6iKkM4uQSPCXRb1CD6lxp6wCcmhbCQ=";
+          };
+          aarch64-darwin = {
+            suffix = "darwin_arm64";
+            hash = "sha256-zGTBDjFdFjBmcZqWLjKE2UbqfHlPCTzAbkdGTAVkKas=";
+          };
         };
         platform = platforms.${system};
       in
@@ -55,47 +92,55 @@
           installPhase = "install -Dm755 flate $out/bin/flate";
         };
     in {
+      formatter = treefmt.config.build.wrapper;
+      checks.formatting = treefmt.config.build.check self;
+
       devShells.default = pkgs.mkShell {
-        packages = with pkgs; [
-          _1password-cli
-          age
-          cloudflared
-          flate
-          fluxcd
-          go-task
-          gum
-          (wrapHelm kubernetes-helm {
-            plugins = with pkgs.kubernetes-helmPlugins; [
-              helm-diff
-            ];
-          })
-          cilium-cli
-          helmfile
-          jq
-          k9s
-          kubecolor
-          kubeconform
-          kustomize
-          minijinja
-          moreutils
-          talosctl
-          sops
-          stern
-          viddy
-          yq
-        ]
-        ++ [
-          (kubectl.withKrewPlugins (plugins: with plugins; [
-            node-shell
-            cert-manager
-            cnpg
-            browse-pvc
-            rook-ceph
-            view-secret
-          ]))
-        ];
+        packages =
+          pre-commit.enabledPackages
+          ++ (with pkgs; [
+            _1password-cli
+            age
+            cloudflared
+            flate
+            fluxcd
+            go-task
+            gum
+            (wrapHelm kubernetes-helm {
+              plugins = with pkgs.kubernetes-helmPlugins; [
+                helm-diff
+              ];
+            })
+            cilium-cli
+            helmfile
+            jq
+            k9s
+            kubecolor
+            kubeconform
+            kustomize
+            minijinja
+            moreutils
+            talosctl
+            sops
+            stern
+            viddy
+            yq
+          ])
+          ++ [
+            (kubectl.withKrewPlugins (plugins:
+              with plugins; [
+                node-shell
+                cert-manager
+                cnpg
+                browse-pvc
+                rook-ceph
+                view-secret
+              ]))
+          ];
 
         shellHook = ''
+          ${pre-commit.shellHook}
+
           export FLAKE_ROOT="$(git rev-parse --show-toplevel)"
 
           # Directory Paths

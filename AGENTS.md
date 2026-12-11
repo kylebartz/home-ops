@@ -117,10 +117,13 @@ Ask first, and say what gets deleted, for any change that touches:
 ```sh
 task flux:test    # flate: render + validate every Kustomization and HelmRelease
 task flux:diff    # flate: diff the rendered output against origin/main
+nix fmt           # treefmt: oxfmt (YAML/JSON/Markdown), alejandra, shfmt
 ```
 
-CI runs the same checks on every PR that touches `kubernetes/`. Report which
-checks you ran and which you couldn't.
+CI runs the flate checks on every PR that touches `kubernetes/`, and the
+format check on every PR. The dev shell installs a pre-commit hook that runs
+`nix fmt` on staged files. Never format `*.sops.*` files: it breaks their MAC.
+Report which checks you ran and which you couldn't.
 
 ### Upgrades
 

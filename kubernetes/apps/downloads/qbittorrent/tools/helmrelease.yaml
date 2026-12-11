@@ -39,14 +39,8 @@ spec:
             envFrom:
               - secretRef:
                   name: qbtools-secret
-            args: [
-              "tagging",
-              "--added-on",
-              "--expired",
-              "--last-activity",
-              "--sites",
-              "--unregistered"
-            ]
+            args:
+              ["tagging", "--added-on", "--expired", "--last-activity", "--sites", "--unregistered"]
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -59,23 +53,33 @@ spec:
         containers:
           unregistered:
             <<: *container
-            args: [
-              "prune",
-              "--exclude-category", "manual",
-              "--exclude-category", "cross-seed",
-              "--exclude-tag", "added:1d",
-              "--include-tag", "unregistered",
-              "--with-data"
-            ]
+            args:
+              [
+                "prune",
+                "--exclude-category",
+                "manual",
+                "--exclude-category",
+                "cross-seed",
+                "--exclude-tag",
+                "added:1d",
+                "--include-tag",
+                "unregistered",
+                "--with-data",
+              ]
           unmapped:
             <<: *container
-            args: [
-              "prune",
-              "--exclude-category", "manual",
-              "--exclude-category", "cross-seed",
-              "--exclude-tag", "added:1d",
-              "--include-tag", "site:unmapped"
-            ]
+            args:
+              [
+                "prune",
+                "--exclude-category",
+                "manual",
+                "--exclude-category",
+                "cross-seed",
+                "--exclude-tag",
+                "added:1d",
+                "--include-tag",
+                "site:unmapped",
+              ]
 
       orphaned:
         type: cronjob
@@ -91,31 +95,30 @@ spec:
         containers:
           app:
             <<: *container
-            args: [
-              "orphaned",
-              "--exclude-pattern", "*_unpackerred*"
-            ]
+            args: ["orphaned", "--exclude-pattern", "*_unpackerred*"]
 
       reannounce:
         containers:
           app:
             <<: *container
-            args: [
-              "reannounce",
-              "--process-seeding"
-            ]
+            args: ["reannounce", "--process-seeding"]
 
       limiter:
         containers:
           app:
             <<: *container
-            args: [
-              "limiter",
-              "--max-line-speed-mbps", "100",
-              "--max-percent", "0.8",
-              "--limit-percent", "0.4",
-              "--interval", "5"
-            ]
+            args:
+              [
+                "limiter",
+                "--max-line-speed-mbps",
+                "100",
+                "--max-percent",
+                "0.8",
+                "--limit-percent",
+                "0.4",
+                "--interval",
+                "5",
+              ]
 
     defaultPodOptions:
       securityContext:
