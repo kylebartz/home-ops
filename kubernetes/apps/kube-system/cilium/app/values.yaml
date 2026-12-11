@@ -8,8 +8,6 @@ bpf:
   # datapathMode: netkit
   masquerade: true
   tproxy: true
-bgp:
-  enabled: false
 
 cgroup:
   autoMount:
