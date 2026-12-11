@@ -20,7 +20,9 @@ spec:
       replicaCount: 2
       service:
         annotations:
-          external-dns.alpha.kubernetes.io/hostname: &hostname external.kyle.fail
+          # external-dns 0.22+ reads only the GA prefix; keep the alpha key until 0.24 is live, then drop it.
+          external-dns.kubernetes.io/hostname: &hostname external.kyle.fail
+          external-dns.alpha.kubernetes.io/hostname: *hostname
           lbipam.cilium.io/ips: 192.168.1.202
       ingressClassResource:
         name: external
