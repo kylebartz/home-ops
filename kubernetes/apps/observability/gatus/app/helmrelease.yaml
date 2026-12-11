@@ -69,6 +69,8 @@ spec:
                 memory: 64Mi
 
     defaultPodOptions:
+      # Talks to the Kubernetes API; app-template 5 no longer mounts the token by default.
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         runAsUser: 568
@@ -77,8 +79,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
 
     serviceAccount:
-      name: gatus
-      create: true
+      gatus: {}
 
     service:
       app:
