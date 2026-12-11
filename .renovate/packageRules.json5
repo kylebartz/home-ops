@@ -30,13 +30,6 @@
     },
     {
       description: [
-        "descheduler minor versions track the Kubernetes minor; keep in step with the cluster (1.32).",
-      ],
-      matchPackageNames: ["ghcr.io/home-operations/charts-mirror/descheduler"],
-      allowedVersions: "<0.33.0",
-    },
-    {
-      description: [
         "cert-manager 1.21 supports Kubernetes 1.33+; 1.20 is the last line supporting 1.32. Lift with the Kubernetes upgrade.",
       ],
       matchPackageNames: ["quay.io/jetstack/charts/cert-manager", "cert-manager"],
