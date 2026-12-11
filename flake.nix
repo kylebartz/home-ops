@@ -5,6 +5,17 @@
     # Pinned in flake.lock. Bump it together with the cluster so CLI versions
     # stay within one minor of Talos and Kubernetes.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Formatter tooling only. Kept apart from the pin above so formatter
+    # updates never move kubectl/talosctl.
+    nixpkgs-tools.url = "github:NixOS/nixpkgs/nixos-unstable";
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs-tools";
+    };
+    git-hooks = {
+      url = "github:cachix/git-hooks.nix";
+      inputs.nixpkgs.follows = "nixpkgs-tools";
+    };
     utils.url = "github:numtide/flake-utils";
     krew2nix = {
       url = "github:SabreOSS/krew2nix/inputs-krew-index";
@@ -18,6 +29,9 @@
   outputs = {
     self,
     nixpkgs,
+    nixpkgs-tools,
+    treefmt-nix,
+    git-hooks,
     utils,
     krew2nix,
     ...
@@ -29,6 +43,17 @@
       };
 
       kubectl = krew2nix.packages.${system}.kubectl;
+
+      treefmt = treefmt-nix.lib.evalModule nixpkgs-tools.legacyPackages.${system} ./treefmt.nix;
+      pre-commit = git-hooks.lib.${system}.run {
+        src = ./.;
+        hooks.treefmt = {
+          enable = true;
+          package = treefmt.config.build.wrapper;
+          # treefmt locks its cache db; parallel batches fail to open it.
+          require_serial = true;
+        };
+      };
 
       # Renders and diffs the Flux tree offline (replaces flux-local). Not in
       # nixpkgs, and it needs a newer Go than the pinned nixpkgs, so this
@@ -55,8 +80,11 @@
           installPhase = "install -Dm755 flate $out/bin/flate";
         };
     in {
+      formatter = treefmt.config.build.wrapper;
+      checks.formatting = treefmt.config.build.check self;
+
       devShells.default = pkgs.mkShell {
-        packages = with pkgs; [
+        packages = pre-commit.enabledPackages ++ (with pkgs; [
           _1password-cli
           age
           cloudflared
@@ -83,7 +111,7 @@
           stern
           viddy
           yq
-        ]
+        ])
         ++ [
           (kubectl.withKrewPlugins (plugins: with plugins; [
             node-shell
@@ -96,6 +124,8 @@
         ];
 
         shellHook = ''
+          ${pre-commit.shellHook}
+
           export FLAKE_ROOT="$(git rev-parse --show-toplevel)"
 
           # Directory Paths
