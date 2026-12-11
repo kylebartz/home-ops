@@ -42,5 +42,12 @@
       matchPackageNames: ["quay.io/jetstack/charts/cert-manager", "cert-manager"],
       allowedVersions: "<1.21.0",
     },
+    {
+      description: [
+        "Cilium 1.20 is tested on Kubernetes 1.33+; 1.19 is the last line supporting 1.32. Lift with the Kubernetes upgrade.",
+      ],
+      matchPackageNames: ["quay.io/cilium/charts/cilium"],
+      allowedVersions: "<1.20.0",
+    },
   ],
 }
