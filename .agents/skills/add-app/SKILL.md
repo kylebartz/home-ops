@@ -73,8 +73,7 @@ Copy `kubernetes/apps/home/actual/app/ocirepository.yaml` and set
 
 ```sh
 task flux:test
-task flux:diff RES=kustomization
-task flux:diff RES=helmrelease
+task flux:diff
 ```
 
 The diff should show only the new app. Open a PR; Flux deploys it after merge.

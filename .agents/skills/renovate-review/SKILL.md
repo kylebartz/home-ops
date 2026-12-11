@@ -31,7 +31,7 @@ new, look for:
 ```sh
 gh pr checkout <number>
 task flux:test
-task flux:diff RES=helmrelease
+task flux:diff
 ```
 
 CI posts the same diff as a PR comment. Check that the rendered change matches

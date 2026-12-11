@@ -114,9 +114,8 @@ Ask first, and say what gets deleted, for any change that touches:
 ### Validate before calling a change done
 
 ```sh
-task flux:test                    # render + validate every Kustomization and HelmRelease
-task flux:diff RES=helmrelease    # diff against origin/main
-task flux:diff RES=kustomization
+task flux:test    # flate: render + validate every Kustomization and HelmRelease
+task flux:diff    # flate: diff the rendered output against origin/main
 ```
 
 CI runs the same checks on every PR that touches `kubernetes/`. Report which

@@ -2,58 +2,43 @@
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: "3"
 
-vars:
-  # renovate: datasource=pypi depName=flux-local
-  FLUX_LOCAL_VERSION: 8.4.0
-  FLUX_LOCAL: uvx --python 3.13 flux-local@{{.FLUX_LOCAL_VERSION}}
+env:
+  FLATE_PATH: "{{.K8S_DIR}}/apps"
+  # Match the cluster so Helm capability checks render the same as live.
+  FLATE_KUBE_VERSION: 1.32.3
+  FLATE_DISABLE_CHART_DIGEST_TRACKING: "true"
 
 tasks:
   test:
     desc: Render and validate every Flux Kustomization and HelmRelease (same check as CI)
     preconditions:
-      - which uvx helm kustomize
-    cmd: >-
-      {{.FLUX_LOCAL}} test --enable-helm --all-namespaces
-      --path {{.K8S_DIR}}/apps -v
+      - which flate
+    cmd: flate test
 
   diff:
-    desc: Diff rendered resources against origin/main [RES=helmrelease|kustomization]
-    vars:
-      RES: '{{.RES | default "helmrelease"}}'
-      BASE_DIR:
-        sh: mktemp -d
+    desc: Diff rendered resources against origin/main (same diff as CI)
     preconditions:
-      - which uvx helm kustomize git
-      - '[[ "{{.RES}}" == "helmrelease" || "{{.RES}}" == "kustomization" ]]'
+      - which flate git
     cmds:
       - git fetch --quiet origin main
-      - git worktree add --quiet --detach {{.BASE_DIR}} origin/main
-      - defer: git worktree remove --force {{.BASE_DIR}}
-      - >-
-        {{.FLUX_LOCAL}} diff {{.RES}} --unified 6 --all-namespaces
-        --path {{.K8S_DIR}}/apps
-        --path-orig {{.BASE_DIR}}/kubernetes/apps
-        --strip-attrs "helm.sh/chart,checksum/config,app.kubernetes.io/version,chart"
-        --sources flux-system
+      - flate diff --base origin/main
 
   "*-ks":
-    desc: Render a Flux Kustomizations [DIR=required] [NAME] [SRC]
+    desc: Render a Flux Kustomization [NAME=required] [NS=required]
     vars:
       OPERATION: "{{index .MATCH 0}}"
       OPERATION_ARGS: |-
         {{if eq .OPERATION "apply"}} --server-side --field-manager=kustomize-controller{{end}}
-      KS_DIR: "{{.K8S_DIR}}/apps/{{.DIR}}"
     requires:
       vars:
-        - DIR
+        - NAME
+        - NS
     preconditions:
       - '[[ "{{.OPERATION}}" == "build" || "{{.OPERATION}}" == "apply" || "{{.OPERATION}}" == "delete" ]]'
-      - which kubectl uvx
-      - test -d {{.KS_DIR}}
+      - which kubectl flate
     cmds:
       - >-
-        {{.FLUX_LOCAL}} build ks --all-namespaces {{.NS}} --path {{.KS_DIR}} {{.NAME}}
-        | yq -
+        flate build ks {{.NAME}} --namespace {{.NS}}
         {{ if or (eq .OPERATION "apply") (eq .OPERATION "delete") -}}
         | kubectl {{.OPERATION}} {{- .OPERATION_ARGS}} --filename -
         {{ end }}

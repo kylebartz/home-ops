@@ -1,0 +1,105 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Flate
+
+on:
+  pull_request:
+    branches: ["main"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLATE_PATH: ./kubernetes/apps
+  # Match the cluster so Helm capability checks render the same as live.
+  FLATE_KUBE_VERSION: 1.32.3
+  FLATE_DISABLE_CHART_DIGEST_TRACKING: "true"
+  FLATE_NO_PROGRESS: "true"
+
+jobs:
+  pre-job:
+    name: Flate - Pre-Job
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      any_changed: ${{ steps.changed-files.outputs.kubernetes }}
+    steps:
+      # tj-actions/changed-files was compromised in March 2025; dorny/paths-filter
+      # is pinned by commit so a moved tag can't change what runs here.
+      - name: Get Changed Files
+        id: changed-files
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            kubernetes:
+              - kubernetes/**
+              - .github/workflows/flate.yaml
+
+  flate:
+    if: ${{ needs.pre-job.outputs.any_changed == 'true' }}
+    name: Flate - Test and Diff
+    needs: pre-job
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup flate
+        uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
+        with:
+          base: origin/${{ github.event.repository.default_branch }}
+
+      # Full tree: --base= overrides the changed-only mode the action sets.
+      - name: Test
+        run: flate test --base=
+
+      - name: Diff
+        id: diff
+        run: |
+          flate diff -o github > diff.md
+          {
+            echo 'diff<<EOF'
+            cat diff.md
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+          cat diff.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate Token
+        if: ${{ steps.diff.outputs.diff != '' }}
+        uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          app-id: "${{ secrets.BOT_APP_ID }}"
+          private-key: "${{ secrets.BOT_APP_PRIVATE_KEY }}"
+
+      - name: Add Comment
+        if: ${{ steps.diff.outputs.diff != '' }}
+        continue-on-error: true
+        uses: mshick/add-pr-comment@v3
+        with:
+          repo-token: "${{ steps.app-token.outputs.token }}"
+          message-id: "${{ github.event.pull_request.number }}/kubernetes/flate"
+          message-failure: Diff was not successful
+          message: ${{ steps.diff.outputs.diff }}
+
+  status:
+    if: ${{ always() }}
+    name: Flate - Success
+    needs: ["flate"]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Any jobs failed?
+        if: ${{ contains(needs.*.result, 'failure') }}
+        run: exit 1
+
+      - name: All jobs passed or skipped?
+        if: ${{ !(contains(needs.*.result, 'failure')) }}
+        run: echo "All jobs passed or skipped" && echo "${{ toJSON(needs.*.result) }}"

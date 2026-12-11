@@ -7,7 +7,7 @@
 * kustomize: https://github.com/kubernetes-sigs/kustomize
 * helm: https://helm.sh/
 * flux: https://fluxcd.io/flux/
-* flux-local: https://github.com/allenporter/flux-local
+* flate: https://github.com/home-operations/flate
 * cloudflared: https://github.com/cloudflare/cloudflared
 * sops: https://github.com/getsops/sops
 * age: https://github.com/FiloSottile/age
