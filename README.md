@@ -57,3 +57,9 @@ To revoke a machine, delete its service account in 1Password and remove
 - https://github.com/deedee-ops/home-ops
 - https://github.com/LilDrunkenSmurf/k3s-home-cluster
 - https://github.com/mihirsamdarshi/pancakebatter/tree/main
+
+# NOTE: After disabling the filesystem, the filesystem can be removed with the following commands:
+
+```sh
+ceph fs fail ceph-filesystem && ceph fs rm ceph-filesystem --yes-i-really-mean-it
+```
