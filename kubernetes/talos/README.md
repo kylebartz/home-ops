@@ -4,12 +4,12 @@ Machine config for the three control-plane nodes (augustus, nero, titus),
 rendered from templates on demand. Rendered configs contain secrets, so
 they're never written to the repo: tasks pipe them straight to `talosctl`.
 
-| Path | Purpose |
-|---|---|
-| `machineconfig.yaml.j2` | Config shared by every node |
-| `nodes/<node>.yaml.j2` | Per-node patch (hostname). The `# ip:` comment is the address tasks use |
-| `schematic.yaml.j2` | [Image Factory](https://factory.talos.dev) schematic: kernel args and extensions |
-| `secrets.op.yaml` | Secrets bundle layout with `op://` references, resolved by `op inject` |
+| Path                    | Purpose                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `machineconfig.yaml.j2` | Config shared by every node                                                      |
+| `nodes/<node>.yaml.j2`  | Per-node patch (hostname). The `# ip:` comment is the address tasks use          |
+| `schematic.yaml.j2`     | [Image Factory](https://factory.talos.dev) schematic: kernel args and extensions |
+| `secrets.op.yaml`       | Secrets bundle layout with `op://` references, resolved by `op inject`           |
 
 Versions come from `kubernetes/apps/system-upgrade/.env` (`TALOS_VERSION`,
 `KUBERNETES_VERSION`), the same file the system-upgrade-controller plans

@@ -62,10 +62,22 @@
       flateVersion = "0.8.2";
       flate = let
         platforms = {
-          x86_64-linux = {suffix = "linux_amd64"; hash = "sha256-BKzn6uOn9O07NjbOCK619RRoZkdlAQBcgg773gZW8qE=";};
-          aarch64-linux = {suffix = "linux_arm64"; hash = "sha256-9zl+xPC8XdSQYZSXM4wEsHcaWYFMh1vhBN733Dwm50E=";};
-          x86_64-darwin = {suffix = "darwin_amd64"; hash = "sha256-HXci3DW7xzWzO6iKkM4uQSPCXRb1CD6lxp6wCcmhbCQ=";};
-          aarch64-darwin = {suffix = "darwin_arm64"; hash = "sha256-zGTBDjFdFjBmcZqWLjKE2UbqfHlPCTzAbkdGTAVkKas=";};
+          x86_64-linux = {
+            suffix = "linux_amd64";
+            hash = "sha256-BKzn6uOn9O07NjbOCK619RRoZkdlAQBcgg773gZW8qE=";
+          };
+          aarch64-linux = {
+            suffix = "linux_arm64";
+            hash = "sha256-9zl+xPC8XdSQYZSXM4wEsHcaWYFMh1vhBN733Dwm50E=";
+          };
+          x86_64-darwin = {
+            suffix = "darwin_amd64";
+            hash = "sha256-HXci3DW7xzWzO6iKkM4uQSPCXRb1CD6lxp6wCcmhbCQ=";
+          };
+          aarch64-darwin = {
+            suffix = "darwin_arm64";
+            hash = "sha256-zGTBDjFdFjBmcZqWLjKE2UbqfHlPCTzAbkdGTAVkKas=";
+          };
         };
         platform = platforms.${system};
       in
@@ -84,44 +96,47 @@
       checks.formatting = treefmt.config.build.check self;
 
       devShells.default = pkgs.mkShell {
-        packages = pre-commit.enabledPackages ++ (with pkgs; [
-          _1password-cli
-          age
-          cloudflared
-          flate
-          fluxcd
-          go-task
-          gum
-          (wrapHelm kubernetes-helm {
-            plugins = with pkgs.kubernetes-helmPlugins; [
-              helm-diff
-            ];
-          })
-          cilium-cli
-          helmfile
-          jq
-          k9s
-          kubecolor
-          kubeconform
-          kustomize
-          minijinja
-          moreutils
-          talosctl
-          sops
-          stern
-          viddy
-          yq
-        ])
-        ++ [
-          (kubectl.withKrewPlugins (plugins: with plugins; [
-            node-shell
-            cert-manager
-            cnpg
-            browse-pvc
-            rook-ceph
-            view-secret
-          ]))
-        ];
+        packages =
+          pre-commit.enabledPackages
+          ++ (with pkgs; [
+            _1password-cli
+            age
+            cloudflared
+            flate
+            fluxcd
+            go-task
+            gum
+            (wrapHelm kubernetes-helm {
+              plugins = with pkgs.kubernetes-helmPlugins; [
+                helm-diff
+              ];
+            })
+            cilium-cli
+            helmfile
+            jq
+            k9s
+            kubecolor
+            kubeconform
+            kustomize
+            minijinja
+            moreutils
+            talosctl
+            sops
+            stern
+            viddy
+            yq
+          ])
+          ++ [
+            (kubectl.withKrewPlugins (plugins:
+              with plugins; [
+                node-shell
+                cert-manager
+                cnpg
+                browse-pvc
+                rook-ceph
+                view-secret
+              ]))
+          ];
 
         shellHook = ''
           ${pre-commit.shellHook}

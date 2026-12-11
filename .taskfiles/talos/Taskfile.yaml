@@ -74,7 +74,7 @@ tasks:
     vars:
       MODE: '{{.MODE | default "auto"}}'
       IP:
-        sh: '{{if .IP}}echo {{.IP}}{{else}}{{.NODE_IP}}/{{.NODE}}.yaml.j2{{end}}'
+        sh: "{{if .IP}}echo {{.IP}}{{else}}{{.NODE_IP}}/{{.NODE}}.yaml.j2{{end}}"
     cmd: >-
       task --silent talos:render-config NODE={{.NODE}}
       | talosctl --nodes {{.IP}} apply-config --file /dev/stdin --mode={{.MODE}}

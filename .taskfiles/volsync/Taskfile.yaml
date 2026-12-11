@@ -8,7 +8,6 @@ vars:
   MINIJINJA: minijinja-cli --env --strict -a none
 
 tasks:
-
   state-*:
     desc: Suspend or resume Volsync
     cmds:
@@ -16,7 +15,7 @@ tasks:
       - flux --namespace storage {{.STATE}} helmrelease volsync
       - kubectl --namespace storage scale deployment volsync --replicas {{if eq .STATE "suspend"}}0{{else}}1{{end}}
     vars:
-      STATE: '{{index .MATCH 0}}'
+      STATE: "{{index .MATCH 0}}"
     preconditions:
       - '[[ "{{.STATE}}" == "suspend" || "{{.STATE}}" == "resume" ]]'
       - which flux kubectl
@@ -92,9 +91,9 @@ tasks:
       CONTROLLER:
         sh: kubectl --namespace {{.NS}} get deployment {{.APP}} &>/dev/null && echo deployment || echo statefulset
     env:
-      NS: '{{.NS}}'
-      APP: '{{.APP}}'
-      PREVIOUS: '{{.PREVIOUS}}'
+      NS: "{{.NS}}"
+      APP: "{{.APP}}"
+      PREVIOUS: "{{.PREVIOUS}}"
       CLAIM:
         sh: kubectl --namespace {{.NS}} get replicationsources/{{.APP}} --output=jsonpath='{.spec.sourcePVC}'
       ACCESS_MODES:
@@ -121,7 +120,7 @@ tasks:
       - which kubectl minijinja-cli
     cmds:
       - task: repo-run
-        vars: {APP: "{{.APP}}", DEST: "{{.DEST}}", MODE: list}
+        vars: { APP: "{{.APP}}", DEST: "{{.DEST}}", MODE: list }
 
   delete-repo:
     desc: Permanently delete a removed app's restic repo [APP=required] [DEST=b2|minio] [CONFIRM=<app>]
@@ -139,9 +138,9 @@ tasks:
       - which kubectl minijinja-cli
     cmds:
       - task: repo-run
-        vars: {APP: "{{.APP}}", DEST: "{{.DEST}}", MODE: list}
+        vars: { APP: "{{.APP}}", DEST: "{{.DEST}}", MODE: list }
       - task: repo-run
-        vars: {APP: "{{.APP}}", DEST: "{{.DEST}}", MODE: delete}
+        vars: { APP: "{{.APP}}", DEST: "{{.DEST}}", MODE: delete }
 
   repo-run:
     internal: true
