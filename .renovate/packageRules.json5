@@ -7,5 +7,33 @@
       matchPackagePatterns: ["plex"],
       versioning: "loose",
     },
+    {
+      description: [
+        "Talos and Kubernetes: merging a bump starts a node upgrade through system-upgrade-controller.",
+        "Only open these PRs when requested from the Dependency Dashboard, one minor version at a time.",
+      ],
+      matchDatasources: ["docker"],
+      matchPackageNames: [
+        "ghcr.io/siderolabs/kubelet",
+        "ghcr.io/siderolabs/installer",
+        "ghcr.io/siderolabs/talosctl",
+      ],
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: [
+        "Flux notification v1 (Alert/Provider) needs Flux 2.10+; remove this rule when Flux is upgraded.",
+      ],
+      matchDatasources: ["kubernetes-api"],
+      matchPackageNames: ["Alert", "Provider"],
+      enabled: false,
+    },
+    {
+      description: [
+        "descheduler minor versions track the Kubernetes minor; keep in step with the cluster (1.32).",
+      ],
+      matchPackageNames: ["ghcr.io/home-operations/charts-mirror/descheduler"],
+      allowedVersions: "<0.33.0",
+    },
   ],
 }

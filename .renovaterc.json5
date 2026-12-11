@@ -30,7 +30,8 @@
   nix: {
     enabled: true,
   },
+  // Off: flake.lock pins nixpkgs to match the cluster's kubectl/talosctl; bump inputs by hand.
   lockFileMaintenance: {
-    enabled: true,
+    enabled: false,
   },
 }
