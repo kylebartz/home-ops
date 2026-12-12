@@ -21,3 +21,7 @@ spec:
     name: intel-gpu-plugin
     sharedDevNum: 3
     nodeFeatureRule: false
+    # Every node has the iGPU; don't depend on the node-feature-discovery label.
+    nodeSelector:
+      intel.feature.node.kubernetes.io/gpu: null
+      kubernetes.io/os: linux

@@ -14,9 +14,6 @@ spec:
         kind: HelmRepository
         name: intel
         namespace: flux-system
-  dependsOn:
-    - name: node-feature-discovery
-      namespace: kube-system
   values:
     controllerExtraArgs: |
       - --devices=gpu
