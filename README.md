@@ -19,7 +19,9 @@
 
 The Nix dev shell (`direnv allow`) provides the tools above. All secrets come from the
 `home-ops` vault in 1Password. Per-machine credentials (`talosconfig` and `kubeconfig`)
-live in `~/.config/home-ops/`, outside the repo, so every clone and worktree shares them.
+live in the clone's `.git/home-ops/`. Git never tracks anything under `.git/`, so they
+can't be committed, and every worktree of the clone shares them. To keep them elsewhere,
+set `HOME_OPS_CONFIG_DIR` before the dev shell loads.
 
 1. **Create a 1Password service account (once).** In 1Password, go to Developer →
    Service Accounts → New. Name it after the machine, for example `home-ops devbox`.
@@ -37,7 +39,7 @@ live in `~/.config/home-ops/`, outside the repo, so every clone and worktree sha
    ```sh
    git clone https://github.com/kylebartz/home-ops && cd home-ops
    direnv allow
-   task setup     # writes ~/.config/home-ops/{talosconfig,kubeconfig} and checks both
+   task setup     # writes .git/home-ops/{talosconfig,kubeconfig} and checks both
    ```
 
 Open a new terminal (or `source ~/.bashrc`) after step 2. Re-run `task setup` when the
@@ -45,7 +47,7 @@ cluster certificates expire (about yearly) or after a cluster rebuild. Without a
 session expires after 30 minutes idle.
 
 To revoke a machine, delete its service account in 1Password and remove
-`~/.config/home-ops/`.
+`.git/home-ops/` from each clone on it.
 
 # Insipration
 
