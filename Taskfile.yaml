@@ -24,7 +24,7 @@ vars:
     sh: echo "${HOME_OPS_CONFIG_DIR:-$(git rev-parse --path-format=absolute --git-common-dir)/home-ops}"
   KUBECONFIG: "{{.CONFIG_DIR}}/kubeconfig"
   TALOSCONFIG: "{{.CONFIG_DIR}}/talosconfig"
-  OP_AUTH_MSG: '1Password CLI is not authenticated. Export OP_SERVICE_ACCOUNT_TOKEN (see README "Workstation setup"), or run: eval $(op signin)'
+  OP_AUTH_MSG: '1Password CLI is not authenticated. Enable the desktop app CLI integration or export OP_SERVICE_ACCOUNT_TOKEN (see README "Workstation setup"), or run: eval $(op signin)'
 
 env:
   HOME_OPS_CONFIG_DIR: "{{.CONFIG_DIR}}"

@@ -23,31 +23,37 @@ live in the clone's `.git/home-ops/`. Git never tracks anything under `.git/`, s
 can't be committed, and every worktree of the clone shares them. To keep them elsewhere,
 set `HOME_OPS_CONFIG_DIR` before the dev shell loads.
 
-1. **Create a 1Password service account (once).** In 1Password, go to Developer →
-   Service Accounts → New. Name it after the machine, for example `home-ops devbox`.
-   Grant it **read** access to the `home-ops` vault only. Copy the token.
-2. **Export the token in your shell profile** (1Password's standard
-   `OP_SERVICE_ACCOUNT_TOKEN`). On Debian/Ubuntu, `~/.bashrc` stops early for
-   non-interactive shells (`case $- in ... return`), so put the line **above** that guard:
-   ```sh
-   export OP_SERVICE_ACCOUNT_TOKEN="ops_..."
-   ```
-   Keep that file private (`chmod 600 ~/.bashrc`) and out of any dotfiles repo.
-   Every process you start, including AI agents, can read this variable. Agents
-   in this repo are told never to print the environment.
-3. **Clone and set up:**
+Only a few tasks call `op`: `task setup`, `bootstrap:*`, and the `talos:*` tasks that
+render machine config. `kubectl`, `talosctl`, `flux` and the `flux:*` checks use the files
+above and never need 1Password.
+
+1. **Authenticate the 1Password CLI.** Pick one:
+   - **Desktop app integration (preferred on a workstation).** Install the 1Password app
+     and its CLI from the system (on NixOS: `programs._1password.enable` and
+     `programs._1password-gui` with `polkitPolicyOwners`), then turn on Settings →
+     Developer → "Integrate with 1Password CLI". `op` asks for approval in the app, so no
+     token is stored anywhere. The app only trusts the machine's own `op`, so the dev
+     shell puts its pinned `op` last on `PATH` as a fallback.
+   - **Service account (headless machines).** In 1Password, go to Developer → Service
+     Accounts → New, name it after the machine (for example `home-ops devbox`), and grant
+     it **read** access to the `home-ops` vault only. Export the token as
+     `OP_SERVICE_ACCOUNT_TOKEN` in your shell profile. On Debian/Ubuntu, `~/.bashrc` stops
+     early for non-interactive shells (`case $- in ... return`), so put the line **above**
+     that guard. Keep that file private (`chmod 600 ~/.bashrc`) and out of any dotfiles
+     repo. Every process you start, including AI agents, can read this variable.
+2. **Clone and set up:**
    ```sh
    git clone https://github.com/kylebartz/home-ops && cd home-ops
    direnv allow
    task setup     # writes .git/home-ops/{talosconfig,kubeconfig} and checks both
    ```
 
-Open a new terminal (or `source ~/.bashrc`) after step 2. Re-run `task setup` when the
-cluster certificates expire (about yearly) or after a cluster rebuild. Without a service account, `eval $(op signin)` works too, but the
-session expires after 30 minutes idle.
+Re-run `task setup` when the cluster certificates expire (about yearly) or after a cluster
+rebuild. Without either option, `eval $(op signin)` works too, but the session expires
+after 30 minutes idle.
 
-To revoke a machine, delete its service account in 1Password and remove
-`.git/home-ops/` from each clone on it.
+To revoke a machine, remove `.git/home-ops/` from each clone on it, and delete its service
+account in 1Password if it has one.
 
 # Insipration
 

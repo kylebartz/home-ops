@@ -33,8 +33,9 @@ propose mise, just, or similar replacements.
 - `task setup` (human-only) writes those two files from 1Password. If
   kubectl/talosctl fail with missing or expired credentials, ask the user to
   run it; see README "Workstation setup".
-- 1Password auth is a service account: `OP_SERVICE_ACCOUNT_TOKEN` is exported
-  in the user's shell profile, so it is in your environment too. Never run
+- 1Password auth is either the desktop-app integration (`op` prompts the user
+  in the app) or a service account whose `OP_SERVICE_ACCOUNT_TOKEN` is exported
+  in the user's shell profile, and then is in your environment too. Never run
   `op`, never print the environment (`env`, `printenv`, `set`, `/proc/*/environ`),
   and never echo, log or pass that variable anywhere.
 - `task --list` shows every task. Taskfiles live in `.taskfiles/`.

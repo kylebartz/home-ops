@@ -99,7 +99,6 @@
         packages =
           pre-commit.enabledPackages
           ++ (with pkgs; [
-            _1password-cli
             age
             cloudflared
             flate
@@ -157,6 +156,12 @@
           export KUBECONFIG=$HOME_OPS_CONFIG_DIR/kubeconfig
           export TALOSCONFIG=$HOME_OPS_CONFIG_DIR/talosconfig
           export SOPS_AGE_KEY_FILE=$FLAKE_ROOT/age.key
+
+          # 1Password desktop-app integration only trusts the machine's own op
+          # (the setgid wrapper on NixOS and the Linux packages, the signed
+          # binary on macOS). Append the pinned op so an installed one wins and
+          # this is only a fallback.
+          export PATH="$PATH:${pkgs._1password-cli}/bin"
         '';
       };
     });
