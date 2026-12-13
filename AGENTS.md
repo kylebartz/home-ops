@@ -28,7 +28,7 @@ The dev environment is the Nix flake + direnv + Taskfile. These stay; don't
 propose mise, just, or similar replacements.
 
 - `direnv allow` loads the flake dev shell and sets `KUBECONFIG` and
-  `TALOSCONFIG` (both in `~/.config/home-ops/`, shared by every clone and
+  `TALOSCONFIG` (both in the clone's `.git/home-ops/`, shared by every
   worktree) and `SOPS_AGE_KEY_FILE`.
 - `task setup` (human-only) writes those two files from 1Password. If
   kubectl/talosctl fail with missing or expired credentials, ask the user to
