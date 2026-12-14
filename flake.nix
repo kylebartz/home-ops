@@ -91,6 +91,44 @@
           sourceRoot = ".";
           installPhase = "install -Dm755 flate $out/bin/flate";
         };
+
+      # Flux CLI matched to the cluster's Flux distribution (flux-instance
+      # values.yaml, 2.7.x). The pinned nixpkgs ships 2.4 and nixpkgs-tools is
+      # ahead of the cluster, so this installs the release build. Hashes are
+      # the release's flux_<version>_checksums.txt; bump them with the Flux
+      # distribution (Renovate does not update this file).
+      fluxVersion = "2.7.5";
+      fluxcd = let
+        platforms = {
+          x86_64-linux = {
+            suffix = "linux_amd64";
+            hash = "sha256-HpIUHoSYKJ5LJ0ETha6xg5YFMXbPKXsMuZq9bKgpPnU=";
+          };
+          aarch64-linux = {
+            suffix = "linux_arm64";
+            hash = "sha256-idPrtH7l96De8zIX6Ny4heC+xB0B0OI/yE6augQWwk4=";
+          };
+          x86_64-darwin = {
+            suffix = "darwin_amd64";
+            hash = "sha256-IFi0nvOLV3O5qoez24PWjLr1CC7PkIy9iVKhf2rw4ug=";
+          };
+          aarch64-darwin = {
+            suffix = "darwin_arm64";
+            hash = "sha256-efqulkutwLCPYe9iKPY2vqmcZ1BTdjSFX6i4T3WwBtg=";
+          };
+        };
+        platform = platforms.${system};
+      in
+        pkgs.stdenvNoCC.mkDerivation {
+          pname = "flux";
+          version = fluxVersion;
+          src = pkgs.fetchurl {
+            url = "https://github.com/fluxcd/flux2/releases/download/v${fluxVersion}/flux_${fluxVersion}_${platform.suffix}.tar.gz";
+            inherit (platform) hash;
+          };
+          sourceRoot = ".";
+          installPhase = "install -Dm755 flux $out/bin/flux";
+        };
     in {
       formatter = treefmt.config.build.wrapper;
       checks.formatting = treefmt.config.build.check self;
@@ -102,7 +140,6 @@
             age
             cloudflared
             flate
-            fluxcd
             go-task
             gum
             (wrapHelm kubernetes-helm {
@@ -126,6 +163,7 @@
             yq
           ])
           ++ [
+            fluxcd
             (kubectl.withKrewPlugins (plugins:
               with plugins; [
                 node-shell

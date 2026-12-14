@@ -39,8 +39,10 @@ propose mise, just, or similar replacements.
   `op`, never print the environment (`env`, `printenv`, `set`, `/proc/*/environ`),
   and never echo, log or pass that variable anywhere.
 - `task --list` shows every task. Taskfiles live in `.taskfiles/`.
-- CLI versions come from the nixpkgs pin in `flake.lock`. Keep `kubectl`
-  within one minor of the cluster and `talosctl` matching the Talos version.
+- CLI versions come from the nixpkgs pin in `flake.lock`, except `flux` and
+  `flate`, which are release builds pinned in `flake.nix`. Keep `kubectl`
+  within one minor of the cluster, `talosctl` matching the Talos version, and
+  `flux` matching the Flux distribution in the flux-instance values.
 
 ## Layout
 
