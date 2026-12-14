@@ -72,7 +72,9 @@ spec:
             cpu: 50m
             memory: 512Mi
           limits:
-            memory: 1Gi
+            # 1Gi OOM-killed mon-b during RocksDB compaction while the
+            # cluster recovered from a lost OSD (2026-12).
+            memory: 2Gi
         osd:
           requests:
             cpu: 500m
