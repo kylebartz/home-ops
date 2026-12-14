@@ -36,6 +36,7 @@ spec:
   dependsOn:
     - name: onepassword
       namespace: external-secrets
+    - name: qbittorrent
   interval: 1h
   path: ./kubernetes/apps/downloads/qbittorrent/tools
   prune: true
