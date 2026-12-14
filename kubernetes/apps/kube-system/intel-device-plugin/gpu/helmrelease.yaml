@@ -14,9 +14,6 @@ spec:
         kind: HelmRepository
         name: intel
         namespace: flux-system
-  dependsOn:
-    - name: intel-device-plugin-operator
-      namespace: kube-system
   values:
     name: intel-gpu-plugin
     sharedDevNum: 3
