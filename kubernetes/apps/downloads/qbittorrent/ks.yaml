@@ -33,10 +33,6 @@ kind: Kustomization
 metadata:
   name: qbtools
 spec:
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age
   dependsOn:
     - name: onepassword
       namespace: external-secrets
