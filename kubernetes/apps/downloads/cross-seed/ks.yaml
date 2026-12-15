@@ -22,6 +22,7 @@ spec:
       namespace: downloads
     - name: radarr-anime
       namespace: downloads
+    - name: qbittorrent
   interval: 1h
   path: ./kubernetes/apps/downloads/cross-seed/app
   postBuild:

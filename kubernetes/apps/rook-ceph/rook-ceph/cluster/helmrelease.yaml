@@ -15,11 +15,6 @@ spec:
         kind: HelmRepository
         name: rook-ceph
         namespace: flux-system
-  dependsOn:
-    - name: rook-ceph-operator
-      namespace: rook-ceph
-    - name: snapshot-controller
-      namespace: storage
   values:
     monitoring:
       enabled: true

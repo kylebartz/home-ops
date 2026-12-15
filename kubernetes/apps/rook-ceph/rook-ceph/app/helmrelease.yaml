@@ -15,9 +15,6 @@ spec:
         kind: HelmRepository
         name: rook-ceph
         namespace: flux-system
-  dependsOn:
-    - name: snapshot-controller
-      namespace: storage
   values:
     csi:
       cephFSKernelMountOptions: ms_mode=prefer-crc

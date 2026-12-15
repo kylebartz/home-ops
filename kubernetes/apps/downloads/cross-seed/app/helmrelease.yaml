@@ -9,9 +9,6 @@ spec:
   chartRef:
     kind: OCIRepository
     name: cross-seed
-  dependsOn:
-    - name: qbittorrent
-      namespace: downloads
   values:
     controllers:
       cross-seed:
