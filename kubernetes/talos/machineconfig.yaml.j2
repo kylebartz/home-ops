@@ -42,20 +42,8 @@ machine:
   install:
     diskSelector:
       model: CT500MX500SSD1
-    # Same args as schematic.yaml.j2; kept here so the config matches the nodes.
-    extraKernelArgs:
-      - i915.enable_guc=3
-      - sysctl.kernel.kexec_load_disabled=1
-      - apparmor=0
-      - init_on_alloc=0
-      - init_on_free=0
-      - mitigations=off
-      - security=none
-      - talos.auditd.disabled=1
-      - intel_iommu=on
-      - iommu=pt
-      - net.ifnames=1
-      - module_blacklist=igc
+    # Kernel args live in schematic.yaml.j2 only. The installer image carries them;
+    # listing them here too duplicated them on the kernel command line.
     image: factory.talos.dev/installer/{{ schematic }}:{{ talos_version }}
     wipe: false
   files:
@@ -87,7 +75,6 @@ machine:
     net.ipv4.tcp_rmem: 4096 87380 33554432   # 10Gb/s
     net.ipv4.tcp_window_scaling: "1"         # 10Gb/s
     net.ipv4.tcp_wmem: 4096 65536 33554432   # 10Gb/s
-    vm.nr_hugepages: "1024"
   sysfs:
     devices.system.cpu.intel_pstate.hwp_dynamic_boost: "1"
 {%- for cpu in range(16) %}
