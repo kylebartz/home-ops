@@ -2,82 +2,58 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   packageRules: [
     {
-      description: ["1Password Connect Group"],
-      groupName: "1Password Connnect",
-      matchPackagePatterns: ["1password/connect"],
+      description: "1Password Connect group",
+      groupName: "1Password Connect",
       matchDatasources: ["docker"],
+      matchPackageNames: ["/1password/connect/"],
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },
     },
     {
-      description: ["Actions Runner Controller Group"],
-      groupName: "Actions Runner Controller",
-      matchPackagePatterns: ["gha-runner-scale-set"],
-      matchDatasources: ["docker", "helm"],
-      group: {
-        commitMessageTopic: "{{{groupName}}} group",
-      },
-    },
-    {
-      description: ["Dragonfly Operator Group"],
-      groupName: "Dragonfly Operator",
-      matchPackagePatterns: ["dragonfly(?:db)?.operator"],
-      matchDatasources: ["docker", "github-releases"],
-      group: {
-        commitMessageTopic: "{{{groupName}}} group",
-      },
-    },
-    {
-      description: ["Flux Operator Group"],
+      description: "Flux Operator group",
       groupName: "Flux Operator",
-      matchPackagePatterns: ["flux-operator", "flux-instance"],
       matchDatasources: ["docker"],
+      matchPackageNames: ["/flux-operator/", "/flux-instance/"],
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },
     },
     {
-      description: ["Intel Device Plugins Group"],
-      groupName: "Intel-Device-Plugins",
-      matchPackagePatterns: ["intel-device-plugins"],
+      description: "Intel Device Plugins group",
+      groupName: "Intel Device Plugins",
       matchDatasources: ["helm"],
+      matchPackageNames: ["/intel-device-plugins/"],
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },
     },
     {
-      description: ["Kyoo Group"],
-      groupName: "Kyoo",
-      matchPackagePatterns: ["kyoo"],
-      matchDatasources: ["docker", "github-releases"],
-      group: {
-        commitMessageTopic: "{{{groupName}}} group",
-      },
-    },
-    {
-      description: ["Rook-Ceph Group"],
+      description: [
+        "Rook-Ceph group. Rook upgrades one minor version at a time, so each minor gets its own PR.",
+      ],
       groupName: "Rook-Ceph",
-      matchPackagePatterns: ["rook.ceph"],
       matchDatasources: ["helm"],
+      matchPackageNames: ["/rook-ceph/"],
+      separateMultipleMinor: true,
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },
     },
     {
-      description: ["System Upgrade Controller Group"],
+      description: "System Upgrade Controller group",
       groupName: "System Upgrade Controller",
-      matchPackagePatterns: ["system-upgrade-controller"],
       matchDatasources: ["docker", "github-releases"],
+      matchPackageNames: ["/system-upgrade-controller/"],
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },
     },
     {
-      description: ["Talos Group"],
+      description: "Talos group",
       groupName: "Talos",
-      matchPackagePatterns: ["siderolabs/talosctl", "siderolabs/installer"],
       matchDatasources: ["docker"],
+      matchPackageNames: ["/siderolabs/talosctl/", "/siderolabs/installer/"],
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },

@@ -4,13 +4,14 @@
     {
       description: ["Loose versioning for non-semver containers"],
       matchDatasources: ["docker"],
-      matchPackagePatterns: ["plex"],
+      matchPackageNames: ["/plex/"],
       versioning: "loose",
     },
     {
       description: [
         "Talos and Kubernetes: merging a bump starts a node upgrade through system-upgrade-controller.",
         "Only open these PRs when requested from the Dependency Dashboard, one minor version at a time.",
+        "separateMultipleMinor lists every minor on the dashboard, not just the latest.",
       ],
       matchDatasources: ["docker"],
       matchPackageNames: [
@@ -19,6 +20,7 @@
         "ghcr.io/siderolabs/talosctl",
       ],
       dependencyDashboardApproval: true,
+      separateMultipleMinor: true,
     },
     {
       description: [
