@@ -15,4 +15,5 @@ resources:
   - ./recyclarr/ks.yaml
   - ./sabnzbd/ks.yaml
   - ./sonarr/ks.yaml
+  - ./suwayomi/ks.yaml
   - ./upgradinatorr/ks.yaml

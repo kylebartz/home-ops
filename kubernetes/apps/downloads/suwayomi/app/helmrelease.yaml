@@ -1,0 +1,145 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: suwayomi
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: suwayomi
+  values:
+    controllers:
+      suwayomi:
+        annotations:
+          reloader.stakater.com/auto: "true"
+
+        initContainers:
+          # Copy server.conf from Git onto the data volume on every start. The
+          # image's entrypoint rewrites server.conf in place (sed -i), which a
+          # read-only ConfigMap mount can't take.
+          config:
+            image:
+              repository: ghcr.io/suwayomi/suwayomi-server
+              # renovate: datasource=github-releases depName=Suwayomi/Suwayomi-Server
+              tag: &tag v2.4.2373
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                set -e
+                cp /config/server.conf /data/server.conf
+                # Suwayomi won't start if downloadsPath doesn't exist.
+                mkdir -p /media/books/manga-serial
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+
+        containers:
+          app:
+            image:
+              repository: ghcr.io/suwayomi/suwayomi-server
+              # Stable releases only: preview builds share the v2.4.N tag
+              # scheme, so the docker datasource is disabled for this image.
+              # renovate: datasource=github-releases depName=Suwayomi/Suwayomi-Server
+              tag: *tag
+            env:
+              # Settings the image has no env var for, and secrets, go in as
+              # -D overrides, which win over server.conf.
+              JAVA_TOOL_OPTIONS: >-
+                -Dsuwayomi.tachidesk.config.server.authUsername=$(SUWAYOMI_USERNAME)
+                -Dsuwayomi.tachidesk.config.server.authPassword=$(SUWAYOMI_PASSWORD)
+            envFrom:
+              - secretRef:
+                  name: suwayomi-secret
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &port 4567
+                  periodSeconds: 10
+                  failureThreshold: 30
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness: *probe
+            resources:
+              requests:
+                cpu: 50m
+                memory: 768Mi
+              limits:
+                memory: 3Gi
+            securityContext: *securityContext
+
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        # NAS media is group 10000.
+        supplementalGroups: [10000]
+
+    service:
+      app:
+        controller: suwayomi
+        ports:
+          http:
+            port: *port
+
+    ingress:
+      app:
+        className: internal
+        hosts:
+          - host: "{{ .Release.Name }}.kyle.fail"
+            paths:
+              - path: /
+                service:
+                  identifier: app
+                  port: http
+
+    persistence:
+      data:
+        existingClaim: suwayomi
+        advancedMounts:
+          suwayomi:
+            config:
+              - path: /data
+            app:
+              - path: /home/suwayomi/.local/share/Tachidesk
+      config:
+        type: configMap
+        name: suwayomi-configmap
+        advancedMounts:
+          suwayomi:
+            config:
+              - path: /config
+                readOnly: true
+      media:
+        type: nfs
+        server: virtual-nas.internal
+        path: /mnt/tank/media
+        advancedMounts:
+          suwayomi:
+            config:
+              - path: /media
+            app:
+              - path: /media
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          suwayomi:
+            app:
+              - path: /tmp
+              - path: /home/suwayomi/.cache
+                subPath: cache

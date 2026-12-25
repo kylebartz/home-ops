@@ -9,6 +9,14 @@
     },
     {
       description: [
+        "Suwayomi preview builds use the same v2.4.N tags as releases; follow GitHub releases instead (annotated in its HelmRelease).",
+      ],
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/suwayomi/suwayomi-server"],
+      enabled: false,
+    },
+    {
+      description: [
         "Talos and Kubernetes: merging a bump starts a node upgrade through system-upgrade-controller.",
         "Only open these PRs when requested from the Dependency Dashboard, one minor version at a time.",
         "separateMultipleMinor lists every minor on the dashboard, not just the latest.",
