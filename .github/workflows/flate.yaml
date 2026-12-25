@@ -37,6 +37,7 @@ jobs:
             kubernetes:
               - kubernetes/**
               - .github/workflows/flate.yaml
+              - .github/scripts/flate-comment.sh
 
   flate:
     if: ${{ needs.pre-job.outputs.any_changed == 'true' }}
@@ -52,6 +53,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Render charts for the cluster's Kubernetes version, not flate's default.
+      - name: Kubernetes version
+        run: |
+          version=$(sed -n 's/^KUBERNETES_VERSION=v//p' kubernetes/apps/system-upgrade/.env)
+          echo "FLATE_KUBE_VERSION=${version}" >> "$GITHUB_ENV"
+
       - name: Setup flate
         uses: home-operations/flate/action@90cd40f400e6c81eda8aaac2be9766e9181790fc # v0.8.3
         with:
@@ -65,9 +72,15 @@ jobs:
         id: diff
         run: |
           flate diff -o github > diff.md
+          if [[ -s diff.md ]]; then
+            flate diff -o json > diff.json
+            .github/scripts/flate-comment.sh diff.json diff.md > comment.md
+          else
+            : > comment.md
+          fi
           {
             echo 'diff<<EOF'
-            cat diff.md
+            cat comment.md
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
           cat diff.md >> "$GITHUB_STEP_SUMMARY"
