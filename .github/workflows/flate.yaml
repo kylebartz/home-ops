@@ -12,8 +12,6 @@ concurrency:
 
 env:
   FLATE_PATH: ./kubernetes/apps
-  # Match the cluster so Helm capability checks render the same as live.
-  FLATE_KUBE_VERSION: 1.32.3
   FLATE_DISABLE_CHART_DIGEST_TRACKING: "true"
   FLATE_NO_PROGRESS: "true"
 
@@ -53,7 +51,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Render charts for the cluster's Kubernetes version, not flate's default.
+      # Match the cluster so Helm capability checks render the same as live.
+      # Read from the upgrade controller's .env so it follows cluster upgrades.
       - name: Kubernetes version
         run: |
           version=$(sed -n 's/^KUBERNETES_VERSION=v//p' kubernetes/apps/system-upgrade/.env)
