@@ -1,0 +1,42 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/pocketid.internal/pocketidinstance_v1alpha1.json
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDInstance
+metadata:
+  name: pocket-id
+spec:
+  appUrl: https://auth.kyle.fail
+  encryptionKey:
+    valueFrom:
+      secretKeyRef:
+        name: pocket-id-secret
+        key: ENCRYPTION_KEY
+  # Pinned to the version pocket-id-operator 1.2.0 was tested against. Bump it
+  # together with the operator chart, not ahead of it.
+  image: ghcr.io/pocket-id/pocket-id:v3.4.0@sha256:a8ea109244b62dec1384f70715ba6a9b1a3a155f86c6bcf8792a08915f85611d
+  annotations:
+    reloader.stakater.com/auto: "true"
+  persistence:
+    enabled: true
+    # VolSync PVC from components/volsync (restores from backup on first creation).
+    existingClaim: pocket-id
+  # Repo default UID/GID instead of the operator's 65534, so the VolSync mover
+  # (568:568) can read and restore the data volume.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 568
+    runAsGroup: 568
+    fsGroup: 568
+    fsGroupChangePolicy: OnRootMismatch
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  userManagement:
+    allowOwnAccountEdit: true
+    allowUserSignups: disabled
+    # Users are created in the UI and invited; keep email optional.
+    requireUserEmail: false
+  versionCheckDisabled: true
