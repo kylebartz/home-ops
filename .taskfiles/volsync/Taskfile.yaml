@@ -5,7 +5,9 @@ version: "3"
 vars:
   VOLSYNC_TASK_RESOURCES_DIR: "{{.ROOT_DIR}}/.taskfiles/volsync/resources"
   # --env exposes ENV to templates; -a none stops YAML values being JSON-quoted.
-  MINIJINJA: minijinja-cli --env --strict -a none
+  # Named for this file: with a shared name, talos/Taskfile.yaml's MINIJINJA
+  # (no --env) won in some tasks, e.g. restore, leaving ENV undefined.
+  VOLSYNC_MINIJINJA: minijinja-cli --env --strict -a none
 
 tasks:
   state-*:
@@ -68,26 +70,31 @@ tasks:
           NS: '{{splitList "," .ITEM | first}}'
           APP: '{{splitList "," .ITEM | last}}'
 
+  # Restores into the existing PVC from the MinIO repo. PREVIOUS=0 is the latest
+  # backup, 1 the one before it, and so on.
   restore:
-    desc: Restore an app [NS=default] [APP=required] [PREVIOUS=required]
+    desc: Restore an app's PVC in place from MinIO [NS=default] [APP=required] [PREVIOUS=0]
     cmds:
-      # Suspend
-      - flux --namespace flux-system suspend kustomization {{.APP}}
+      # Suspend. App Kustomizations live in the app's namespace.
+      - flux --namespace {{.NS}} suspend kustomization {{.APP}}
       - flux --namespace {{.NS}} suspend helmrelease {{.APP}}
       - kubectl --namespace {{.NS}} scale {{.CONTROLLER}}/{{.APP}} --replicas 0
       - kubectl --namespace {{.NS}} wait pod --for=delete --selector="app.kubernetes.io/name={{.APP}}" --timeout=5m
       # Restore
-      - "{{.MINIJINJA}} {{.VOLSYNC_TASK_RESOURCES_DIR}}/replicationdestination.yaml.j2 | kubectl apply --server-side --filename -"
+      - "{{.VOLSYNC_MINIJINJA}} {{.VOLSYNC_TASK_RESOURCES_DIR}}/replicationdestination.yaml.j2 | kubectl apply --server-side --filename -"
       - until kubectl --namespace {{.NS}} get job/volsync-dst-{{.APP}}-manual &>/dev/null; do sleep 5; done
       - kubectl --namespace {{.NS}} wait job/volsync-dst-{{.APP}}-manual --for=condition=complete --timeout=120m
       - kubectl --namespace {{.NS}} delete replicationdestination {{.APP}}-manual
       # Resume
-      - flux --namespace flux-system resume kustomization {{.APP}}
+      - flux --namespace {{.NS}} resume kustomization {{.APP}}
       - flux --namespace {{.NS}} resume helmrelease {{.APP}}
       - flux --namespace {{.NS}} reconcile helmrelease {{.APP}} --force
       - kubectl --namespace {{.NS}} wait pod --for=condition=ready --selector="app.kubernetes.io/name={{.APP}}" --timeout=5m
     vars:
       NS: '{{.NS | default "default"}}'
+      PREVIOUS: '{{.PREVIOUS | default "0"}}'
+      # components/volsync names the sources <app>-minio and <app>-b2
+      SOURCE: "{{.APP}}-minio"
       CONTROLLER:
         sh: kubectl --namespace {{.NS}} get deployment {{.APP}} &>/dev/null && echo deployment || echo statefulset
     env:
@@ -95,20 +102,46 @@ tasks:
       APP: "{{.APP}}"
       PREVIOUS: "{{.PREVIOUS}}"
       CLAIM:
-        sh: kubectl --namespace {{.NS}} get replicationsources/{{.APP}} --output=jsonpath='{.spec.sourcePVC}'
+        sh: kubectl --namespace {{.NS}} get replicationsources/{{.SOURCE}} --output=jsonpath='{.spec.sourcePVC}'
       ACCESS_MODES:
-        sh: kubectl --namespace {{.NS}} get replicationsources/{{.APP}} --output=jsonpath='{.spec.restic.accessModes}'
+        sh: kubectl --namespace {{.NS}} get replicationsources/{{.SOURCE}} --output=jsonpath='{.spec.restic.accessModes}'
       STORAGE_CLASS_NAME:
-        sh: kubectl --namespace {{.NS}} get replicationsources/{{.APP}} --output=jsonpath='{.spec.restic.storageClassName}'
+        sh: kubectl --namespace {{.NS}} get replicationsources/{{.SOURCE}} --output=jsonpath='{.spec.restic.storageClassName}'
       PUID:
-        sh: kubectl --namespace {{.NS}} get replicationsources/{{.APP}} --output=jsonpath='{.spec.restic.moverSecurityContext.runAsUser}'
+        sh: kubectl --namespace {{.NS}} get replicationsources/{{.SOURCE}} --output=jsonpath='{.spec.restic.moverSecurityContext.runAsUser}'
       PGID:
-        sh: kubectl --namespace {{.NS}} get replicationsources/{{.APP}} --output=jsonpath='{.spec.restic.moverSecurityContext.runAsGroup}'
+        sh: kubectl --namespace {{.NS}} get replicationsources/{{.SOURCE}} --output=jsonpath='{.spec.restic.moverSecurityContext.runAsGroup}'
     requires:
-      vars: [APP, PREVIOUS]
+      vars: [APP]
     preconditions:
       - test -f {{.VOLSYNC_TASK_RESOURCES_DIR}}/replicationdestination.yaml.j2
       - which flux kubectl minijinja-cli
+      - sh: kubectl --namespace {{.NS}} get replicationsources/{{.SOURCE}}
+        msg: "No ReplicationSource {{.SOURCE}} in {{.NS}}"
+
+  # The <app>-bootstrap ReplicationDestination (trigger `restore-once`) runs once,
+  # when it is first created. Its snapshot is what a newly created <app> PVC is
+  # filled from, so without a refresh a recreated PVC gets data from the day the
+  # app was first deployed. Deleting the destination also deletes that snapshot
+  # (it owns it); Flux recreates the destination, which restores the latest
+  # MinIO backup into a new snapshot. The app and its current PVC aren't touched.
+  rebootstrap:
+    desc: Refresh an app's bootstrap restore point from its latest MinIO backup [NS=default] [APP=required]
+    requires:
+      vars: [APP]
+    vars:
+      NS: '{{.NS | default "default"}}'
+      RD: "{{.APP}}-bootstrap"
+    preconditions:
+      - which flux kubectl
+      - sh: kubectl --namespace {{.NS}} get replicationdestination/{{.RD}}
+        msg: "No ReplicationDestination {{.RD}} in {{.NS}}"
+    cmds:
+      - kubectl --namespace {{.NS}} delete replicationdestination/{{.RD}}
+      - flux --namespace {{.NS}} reconcile kustomization {{.APP}}
+      - timeout 2h bash -c 'until [[ -n "$(kubectl --namespace {{.NS}} get replicationdestination/{{.RD}} -o jsonpath="{.status.latestImage.name}" 2>/dev/null)" ]]; do sleep 10; done'
+      - kubectl --namespace {{.NS}} get replicationdestination/{{.RD}} -o jsonpath='{.status.latestImage.name}{"\n"}'
+      - kubectl --namespace {{.NS}} get volumesnapshots -l app.kubernetes.io/created-by=volsync
 
   list-repo:
     desc: List snapshots in a removed app's restic repo [APP=required] [DEST=b2|minio]
@@ -153,9 +186,9 @@ tasks:
       NAME: "{{.NAME}}"
     cmds:
       - defer: kubectl --namespace storage delete pod/{{.NAME}} externalsecret/{{.NAME}} --ignore-not-found --wait=false
-      - "{{.MINIJINJA}} {{.VOLSYNC_TASK_RESOURCES_DIR}}/repo-externalsecret.yaml.j2 | kubectl apply --server-side --filename -"
+      - "{{.VOLSYNC_MINIJINJA}} {{.VOLSYNC_TASK_RESOURCES_DIR}}/repo-externalsecret.yaml.j2 | kubectl apply --server-side --filename -"
       - kubectl --namespace storage wait externalsecret/{{.NAME}} --for=condition=Ready --timeout=2m
-      - "{{.MINIJINJA}} {{.VOLSYNC_TASK_RESOURCES_DIR}}/repo-pod.yaml.j2 | kubectl apply --server-side --filename -"
+      - "{{.VOLSYNC_MINIJINJA}} {{.VOLSYNC_TASK_RESOURCES_DIR}}/repo-pod.yaml.j2 | kubectl apply --server-side --filename -"
       - until [[ "$(kubectl --namespace storage get pod/{{.NAME}} -o jsonpath='{.status.phase}')" =~ ^(Succeeded|Failed)$ ]]; do sleep 3; done
       - kubectl --namespace storage logs pod/{{.NAME}}
       - '[[ "$(kubectl --namespace storage get pod/{{.NAME}} -o jsonpath=''{.status.phase}'')" == "Succeeded" ]]'

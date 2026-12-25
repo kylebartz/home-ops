@@ -104,7 +104,11 @@ Ask first, and say what gets deleted, for any change that touches:
   `interval: 1h`. Its namespace comes from the namespace `kustomization.yaml`.
   Set `wait`/`timeout` only when something depends on its health.
 - Stateful apps add `components: [../../../../components/volsync]`. The PVC is
-  named `${APP}` and restores from the latest backup on first creation.
+  named `${APP}` and is filled from the `${APP}-bootstrap` ReplicationDestination's
+  snapshot. That restore runs once, when the destination is first created, so a
+  new app gets its latest backup but a PVC recreated later gets that old
+  snapshot. Before recreating a PVC, run `task volsync:rebootstrap`; to roll an
+  existing PVC back, use `task volsync:restore`.
 - Each HelmRelease pulls its chart from its own `ocirepository.yaml` in the
   same directory: `chartRef: {kind: OCIRepository, name: <release>}`. Apps use
   bjw-s `app-template` from `oci://ghcr.io/bjw-s-labs/helm/app-template`.
