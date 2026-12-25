@@ -5,6 +5,7 @@ kind: PocketIDInstance
 metadata:
   name: pocket-id
 spec:
+  analyticsDisabled: true
   appUrl: https://auth.kyle.fail
   encryptionKey:
     valueFrom:
@@ -34,6 +35,12 @@ spec:
       memory: 64Mi
     limits:
       memory: 256Mi
+  # Requests arrive through ingress-nginx pods (pod CIDR); trust their
+  # X-Forwarded-For so audit logs and rate limits see the real client IP.
+  trustedProxies:
+    enabled: true
+    cidrs:
+      - 10.244.0.0/16
   userManagement:
     allowOwnAccountEdit: true
     allowUserSignups: disabled
