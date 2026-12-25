@@ -6,16 +6,14 @@ metadata:
   name: snapshot-controller
 spec:
   interval: 30m
-  chart:
-    spec:
-      chart: snapshot-controller
-      version: 4.0.2
-      sourceRef:
-        kind: HelmRepository
-        name: piraeus
-        namespace: flux-system
+  # The chart ships the snapshot CRDs in crds/, so they stay outside the Helm
+  # release: Flux's crds: CreateReplace default updates them and an uninstall
+  # never deletes them (or the VolumeSnapshots they hold).
+  chartRef:
+    kind: OCIRepository
+    name: snapshot-controller
   values:
-    controller:
-      replicaCount: 2
+    replicaCount: 2
+    monitoring:
       serviceMonitor:
-        create: true
+        enabled: true
