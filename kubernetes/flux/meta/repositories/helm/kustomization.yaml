@@ -7,5 +7,4 @@ resources:
   - ./ingress-nginx.yaml
   - ./intel.yaml
   - ./openebs.yaml
-  - ./piraeus.yaml
   - ./rook-ceph.yaml
