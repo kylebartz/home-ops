@@ -1,14 +1,15 @@
 ---
 # The operator only builds Gateway API HTTPRoutes, so route to its Service
 # (named after the instance, port 1411) with a plain ingress-nginx Ingress.
-# Internal until the first admin exists: Pocket-ID's /setup page is open to
-# whoever reaches it first. Switch to `external` once setup is done.
+# Public through the Cloudflare tunnel. Before a fresh install's first admin
+# exists, /signup/setup is open to whoever reaches it first: on a rebuild with
+# no backup, set this to `internal` until setup is done.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: pocket-id
 spec:
-  ingressClassName: internal
+  ingressClassName: external
   rules:
     - host: auth.kyle.fail
       http:
