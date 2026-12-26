@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/tuppr.home-operations.com/kubernetesupgrade_v1alpha1.json
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: KubernetesUpgrade
+metadata:
+  name: kubernetes
+spec:
+  kubernetes:
+    # From system-upgrade/.env, which Renovate updates.
+    version: ${KUBERNETES_VERSION}
+  healthChecks:
+    - apiVersion: ceph.rook.io/v1
+      kind: CephCluster
+      description: Ceph is HEALTH_OK
+      expr: |-
+        has(status.ceph) && status.ceph.health == 'HEALTH_OK'
+    - apiVersion: volsync.backube/v1alpha1
+      kind: ReplicationSource
+      description: No VolSync backup is running
+      expr: |-
+        !has(status.conditions) || !status.conditions.exists(c, c.type == 'Synchronizing' && c.status == 'True')

@@ -17,7 +17,7 @@
     },
     {
       description: [
-        "Talos and Kubernetes: merging a bump starts a node upgrade through system-upgrade-controller.",
+        "Talos and Kubernetes: merging a bump starts a node upgrade through tuppr.",
         "Only open these PRs when requested from the Dependency Dashboard, one minor version at a time.",
         "separateMultipleMinor lists every minor on the dashboard, not just the latest.",
       ],

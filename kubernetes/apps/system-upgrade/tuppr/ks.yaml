@@ -3,10 +3,15 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: system-upgrade-controller
+  name: tuppr
 spec:
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: tuppr
+      namespace: system-upgrade
   interval: 1h
-  path: ./kubernetes/apps/system-upgrade/system-upgrade-controller/app
+  path: ./kubernetes/apps/system-upgrade/tuppr/app
   prune: true
   sourceRef:
     kind: GitRepository
@@ -14,19 +19,17 @@ spec:
     namespace: flux-system
   targetNamespace: system-upgrade
   timeout: 5m
-  wait: true
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: system-upgrade-controller-plans
+  name: tuppr-upgrades
 spec:
   dependsOn:
-    - name: system-upgrade-controller
-      namespace: system-upgrade
+    - name: tuppr
   interval: 1h
-  path: ./kubernetes/apps/system-upgrade/system-upgrade-controller/plans
+  path: ./kubernetes/apps/system-upgrade/tuppr/upgrades
   postBuild:
     substituteFrom:
       - kind: ConfigMap

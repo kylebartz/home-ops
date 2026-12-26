@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
 
       # Match the cluster so Helm capability checks render the same as live.
-      # Read from the upgrade controller's .env so it follows cluster upgrades.
+      # Read from the tuppr's .env so it follows cluster upgrades.
       - name: Kubernetes version
         run: |
           version=$(sed -n 's/^KUBERNETES_VERSION=v//p' kubernetes/apps/system-upgrade/.env)

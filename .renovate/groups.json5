@@ -41,15 +41,6 @@
       },
     },
     {
-      description: "System Upgrade Controller group",
-      groupName: "System Upgrade Controller",
-      matchDatasources: ["docker", "github-releases"],
-      matchPackageNames: ["/system-upgrade-controller/"],
-      group: {
-        commitMessageTopic: "{{{groupName}}} group",
-      },
-    },
-    {
       description: "Talos group",
       groupName: "Talos",
       matchDatasources: ["docker"],

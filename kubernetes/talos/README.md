@@ -12,8 +12,8 @@ they're never written to the repo: tasks pipe them straight to `talosctl`.
 | `secrets.op.yaml`       | Secrets bundle layout with `op://` references, resolved by `op inject`           |
 
 Versions come from `kubernetes/apps/system-upgrade/.env` (`TALOS_VERSION`,
-`KUBERNETES_VERSION`), the same file the system-upgrade-controller plans
-read. Renovate updates it.
+`KUBERNETES_VERSION`), the same file tuppr's
+`TalosUpgrade` and `KubernetesUpgrade` read. Renovate updates it.
 
 ## How rendering works
 
@@ -32,7 +32,7 @@ the `talos` item in the `home-ops` 1Password vault.
 task talos:validate                  # render every node with a throwaway bundle and validate (no 1Password needed)
 task talos:diff-node NODE=nero       # dry-run apply: what would change on the node
 task talos:apply-node NODE=nero      # apply (asks first)
-task talos:upgrade-node NODE=nero    # upgrade Talos to TALOS_VERSION (normally the upgrade controller does this)
+task talos:upgrade-node NODE=nero    # upgrade Talos to TALOS_VERSION (normally tuppr does this)
 task talos:upgrade-k8s               # upgrade Kubernetes to KUBERNETES_VERSION
 task talos:gen-talosconfig           # rebuild talosconfig from the bundle (`task setup` runs this and talos:kubeconfig)
 task talos:render-config NODE=nero   # print the full config (contains secrets)
