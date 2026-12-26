@@ -133,8 +133,12 @@ cluster:
     image: registry.k8s.io/kube-apiserver:{{ kubernetes_version }}
     extraArgs:
       enable-aggregator-routing: "true"
+      # MutatingAdmissionPolicy backs storage/volsync volsync-mover-jitter.
+      # It is beta (v1beta1) from Kubernetes 1.34: with the gate on, the API
+      # server only becomes ready if v1beta1 is served too. Keep v1alpha1 until
+      # that policy moves to v1beta1.
       feature-gates: MutatingAdmissionPolicy=true
-      runtime-config: admissionregistration.k8s.io/v1alpha1=true
+      runtime-config: admissionregistration.k8s.io/v1alpha1=true,admissionregistration.k8s.io/v1beta1=true
     certSANs:
       - 192.168.1.100
       - 192.168.1.100
