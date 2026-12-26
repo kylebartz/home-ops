@@ -6,9 +6,10 @@ metadata:
   name: ${APP}-postgres
 spec:
   configuration:
-    # No serverName here (the CRD rejects it): the Cluster's plugin parameters set
-    # it, which gives each database its own prefix in the shared bucket.
-    destinationPath: s3://${CNPG_BUCKET:-cnpg}/
+    # VolSync's bucket, under cnpg/. No serverName here (the CRD rejects it):
+    # the Cluster's plugin parameters set it, which gives each database its own
+    # prefix under cnpg/.
+    destinationPath: s3://${CNPG_BUCKET:-main-volsync-backup}/cnpg/
     endpointURL: ${CNPG_ENDPOINT:-http://192.168.1.25:9000}
     s3Credentials:
       accessKeyId:
