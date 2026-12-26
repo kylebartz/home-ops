@@ -38,7 +38,6 @@ machine:
         dhcp: true
         vip:
           ip: 192.168.1.100
-    disableSearchDomain: true
   install:
     diskSelector:
       model: CT500MX500SSD1
@@ -197,3 +196,13 @@ cluster:
   coreDNS:
     disabled: true  # CoreDNS is a Flux app
   allowSchedulingOnControlPlanes: true
+---
+# Search domains live here, not in .machine.network (they conflict). Talos 1.14+
+# applies DHCP search domains (kyle.fail from the router), pods inherit them, and
+# with ndots:5 musl images fail every non-FQDN lookup when the kyle.fail query
+# fails upstream. An explicit empty list clears them (onedr0p/home-ops does the same).
+apiVersion: v1alpha1
+kind: ResolverConfig
+searchDomains:
+  disableDefault: true
+  domains: []
