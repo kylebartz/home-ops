@@ -10,7 +10,7 @@ spec:
   chart:
     spec:
       chart: rook-ceph-cluster
-      version: v1.19.12
+      version: v1.20.11
       sourceRef:
         kind: HelmRepository
         name: rook-ceph
@@ -62,6 +62,10 @@ spec:
       csi:
         readAffinity:
           enabled: true
+        cephfs:
+          # Rook copies this into the rook-ceph ClientProfile. Was
+          # csi.cephFSKernelMountOptions on the operator chart before Rook 1.20.
+          kernelMountOptions: ms_mode=prefer-crc
       dashboard:
         enabled: true
         urlPrefix: /

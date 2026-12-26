@@ -32,6 +32,7 @@ metadata:
   name: rook-ceph-cluster
 spec:
   dependsOn:
+    - name: ceph-csi-drivers
     - name: onepassword
       namespace: external-secrets
     - name: rook-ceph
