@@ -1,0 +1,21 @@
+---
+# BookOrbit's provider settings live in its database (Admin -> Authentication),
+# not in env vars: enter the issuer, client ID and secret from the
+# ${APP}-oidc Secret there.
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: ${APP}
+spec:
+  allowedUserGroups:
+    - name: ${APP}-users
+  callbackUrls:
+    - https://books.kyle.fail/oauth2-callback
+    # BookOrbit's Android and iOS apps (NATIVE_REDIRECT_URI default).
+    - bookorbit://oauth2-callback
+  clientID: ${APP}
+  launchUrl: https://books.kyle.fail
+  name: BookOrbit
+  pkceEnabled: true
+  secret:
+    name: ${APP}-oidc

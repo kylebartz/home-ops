@@ -1,0 +1,9 @@
+---
+# Who can sign in to BookOrbit. Add people to this group in Pocket ID (or as
+# PocketIDUser refs here); the operator keeps members added outside it.
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDUserGroup
+metadata:
+  name: ${APP}-users
+spec:
+  friendlyName: BookOrbit users
