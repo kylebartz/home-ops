@@ -2,8 +2,8 @@
   description = "home-ops development environment";
 
   inputs = {
-    # Pinned in flake.lock. Bump it together with the cluster so CLI versions
-    # stay within one minor of Talos and Kubernetes.
+    # Pinned in flake.lock. kubectl, talosctl, flux and flate are release
+    # builds pinned below, so bumping this never moves the cluster CLIs.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Formatter tooling only. Kept apart from the pin above so formatter
     # updates never move kubectl/talosctl.
@@ -42,7 +42,81 @@
         config.allowUnfree = true;
       };
 
-      kubectl = krew2nix.packages.${system}.kubectl;
+      # kubectl and talosctl are release builds pinned to the cluster: kubectl
+      # within one minor of Kubernetes, talosctl matching Talos
+      # (kubernetes/apps/system-upgrade/.env). nixpkgs moves on its own
+      # schedule, so it can't keep either in step. Hashes are the releases'
+      # published sha256 files (dl.k8s.io kubectl.sha256, Talos sha256sum.txt),
+      # in SRI form; bump version and hashes together with each upgrade step
+      # (Renovate does not update this file).
+      kubectlVersion = "1.34.13";
+      kubectlRelease = let
+        platforms = {
+          x86_64-linux = {
+            os = "linux/amd64";
+            hash = "sha256-tLtJTpRmp6lLuFFBRUi8DT4vjakHV+bszDNx5khkhZE=";
+          };
+          aarch64-linux = {
+            os = "linux/arm64";
+            hash = "sha256-ZugoPVLZvB+cDp2q3nyXHNINtaN5MGhiiX37JTlfPgM=";
+          };
+          x86_64-darwin = {
+            os = "darwin/amd64";
+            hash = "sha256-dlWwAcJK3/rGL3kFveJ8zdL1nMMruUf3Ko9umEymnLE=";
+          };
+          aarch64-darwin = {
+            os = "darwin/arm64";
+            hash = "sha256-wka+764425f9gpd4ZP6SU80Uo/ZjJYJ+VggnR71yFD0=";
+          };
+        };
+        platform = platforms.${system};
+      in
+        pkgs.stdenvNoCC.mkDerivation {
+          pname = "kubectl";
+          version = kubectlVersion;
+          src = pkgs.fetchurl {
+            url = "https://dl.k8s.io/release/v${kubectlVersion}/bin/${platform.os}/kubectl";
+            inherit (platform) hash;
+          };
+          dontUnpack = true;
+          installPhase = "install -Dm755 $src $out/bin/kubectl";
+        };
+
+      # krew2nix wraps whatever kubectl it is given with the plugins below.
+      kubectl = krew2nix.packages.${system}.kubectl.override {kubectl = kubectlRelease;};
+
+      talosctlVersion = "1.11.6";
+      talosctl = let
+        platforms = {
+          x86_64-linux = {
+            suffix = "linux-amd64";
+            hash = "sha256-okjvXF+cqwgBMoHm4U2NiGLnNjUV5Y4vuoyUygXFzzQ=";
+          };
+          aarch64-linux = {
+            suffix = "linux-arm64";
+            hash = "sha256-OcTj0b2ihwot5aTzCm9yiRTT0n2lv3U4A4dxfXXtaUo=";
+          };
+          x86_64-darwin = {
+            suffix = "darwin-amd64";
+            hash = "sha256-zy+50fvUKgk4beGdbbt2bgpTIgmwAd/irF59Rx+We2M=";
+          };
+          aarch64-darwin = {
+            suffix = "darwin-arm64";
+            hash = "sha256-cvd/vFIt2yFd98Ji0PZbIHTPOHTyM/KelSaUsy2gbdM=";
+          };
+        };
+        platform = platforms.${system};
+      in
+        pkgs.stdenvNoCC.mkDerivation {
+          pname = "talosctl";
+          version = talosctlVersion;
+          src = pkgs.fetchurl {
+            url = "https://github.com/siderolabs/talos/releases/download/v${talosctlVersion}/talosctl-${platform.suffix}";
+            inherit (platform) hash;
+          };
+          dontUnpack = true;
+          installPhase = "install -Dm755 $src $out/bin/talosctl";
+        };
 
       treefmt = treefmt-nix.lib.evalModule nixpkgs-tools.legacyPackages.${system} ./treefmt.nix;
       pre-commit = git-hooks.lib.${system}.run {
@@ -156,7 +230,6 @@
             kustomize
             minijinja
             moreutils
-            talosctl
             sops
             stern
             viddy
@@ -164,6 +237,7 @@
           ])
           ++ [
             fluxcd
+            talosctl
             (kubectl.withKrewPlugins (plugins:
               with plugins; [
                 node-shell
