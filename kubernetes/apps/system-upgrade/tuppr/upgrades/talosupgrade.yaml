@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/tuppr.home-operations.com/talosupgrade_v1alpha1.json
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: TalosUpgrade
+metadata:
+  name: talos
+spec:
+  talos:
+    # From system-upgrade/.env, which Renovate updates.
+    version: ${TALOS_VERSION}
+  policy:
+    rebootMode: powercycle
+    # Drain, then wait for Ceph RBD volumes to detach before the reboot, so a
+    # fast powercycle can't leave a volume attached to the old node.
+    waitForVolumeDetach: true
+  # Checked before every node (control-plane nodes go one at a time). tuppr also
+  # requires every node Ready and a full etcd quorum.
+  healthChecks:
+    - apiVersion: ceph.rook.io/v1
+      kind: CephCluster
+      description: Ceph is HEALTH_OK (never take a node while Ceph is degraded)
+      expr: |-
+        has(status.ceph) && status.ceph.health == 'HEALTH_OK'
+    - apiVersion: volsync.backube/v1alpha1
+      kind: ReplicationSource
+      description: No VolSync backup is running
+      expr: |-
+        !has(status.conditions) || !status.conditions.exists(c, c.type == 'Synchronizing' && c.status == 'True')
+    - apiVersion: volsync.backube/v1alpha1
+      kind: ReplicationDestination
+      description: No VolSync restore is running
+      expr: |-
+        !has(status.conditions) || !status.conditions.exists(c, c.type == 'Synchronizing' && c.status == 'True')
+  silences:
+    - matchers:
+        - name: alertname
+          value: Watchdog
+          matchType: "!="

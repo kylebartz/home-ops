@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tuppr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: tuppr
+  interval: 1h
+  # The CRDs (TalosUpgrade, KubernetesUpgrade) ship in the chart's crds/ directory.
+  # Talos API access: machine.features.kubernetesTalosAPIAccess already allows
+  # os:admin from the system-upgrade namespace, so tuppr must stay here.
+  values:
+    replicaCount: 2
+    monitoring:
+      serviceMonitor:
+        enabled: true
+      prometheusRule:
+        enabled: true
+    # Hold Alertmanager silences while an upgrade runs, so node reboots don't page.
+    silences:
+      enabled: true
+      alertmanager:
+        address: http://kube-prometheus-stack-alertmanager.observability.svc.cluster.local:9093

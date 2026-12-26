@@ -12,8 +12,8 @@ GitOps definition of a 3-node homelab Kubernetes cluster. Flux reconciles
   control-plane nodes; the API VIP is 192.168.1.100.
 - OS: Talos Linux. Machine config is rendered from templates in
   `kubernetes/talos/` (see its README). Talos and Kubernetes versions live in
-  `kubernetes/apps/system-upgrade/.env`, which the upgrade controller also
-  reads.
+  `kubernetes/apps/system-upgrade/.env`. tuppr reads it too: merging a bump
+  there upgrades the nodes one at a time, gated on Ceph `HEALTH_OK`.
 - Storage: Rook-Ceph (`ceph-block`, 3 replicas) for replicated PVCs, OpenEBS
   (`local-hostpath`) for node-local volumes, VolSync + restic for backups to
   MinIO and Backblaze B2.
