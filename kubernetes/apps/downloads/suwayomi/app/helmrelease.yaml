@@ -138,3 +138,6 @@ spec:
               - path: /tmp
               - path: /home/suwayomi/.cache
                 subPath: cache
+              # java.util.prefs store; read-only root otherwise logs a lock warning every 30s
+              - path: /home/suwayomi/.java
+                subPath: java
