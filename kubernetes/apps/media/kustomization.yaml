@@ -8,6 +8,5 @@ components:
 resources:
   - ./bookorbit/ks.yaml
   - ./jellyseerr/ks.yaml
-  - ./kavita/ks.yaml
   - ./plex/ks.yaml
   - ./tautulli/ks.yaml
