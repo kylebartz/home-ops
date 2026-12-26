@@ -33,42 +33,45 @@ tasks:
     preconditions:
       - which kubectl
 
+  # A manual trigger replaces the source's schedule until it is removed, so this
+  # waits for the sync and then deletes `spec.trigger.manual` again.
   snapshot:
-    desc: Snapshot an app [NS=default] [APP=required]
+    desc: Back up an app now [NS=default] [APP=required] [DEST=minio|b2]
+    requires:
+      vars: [APP]
+    vars:
+      NS: '{{.NS | default "default"}}'
+      DEST: '{{.DEST | default "minio"}}'
+      # components/volsync names the sources <app>-minio and <app>-b2
+      SOURCE: "{{.APP}}-{{.DEST}}"
+      TRIGGER: "{{now | unixEpoch}}"
     preconditions:
       - which kubectl
-      - kubectl --namespace {{.NS}} get replicationsources {{.APP}}
-    requires:
-      vars:
-        - APP
-    vars:
-      WAIT: '{{.WAIT | default "true"}}'
-      NS: '{{.NS | default "default"}}'
-      JOB: volsync-src-{{.APP}}
+      - sh: '[[ "{{.DEST}}" == "b2" || "{{.DEST}}" == "minio" ]]'
+        msg: DEST must be b2 or minio
+      - sh: kubectl --namespace {{.NS}} get replicationsources/{{.SOURCE}}
+        msg: "No ReplicationSource {{.SOURCE}} in {{.NS}}"
     cmds:
-      - kubectl --namespace {{.NS}} patch replicationsources {{.APP}} --type merge -p '{"spec":{"trigger":{"manual":"{{now | unixEpoch}}"}}}'
-      - |-
-        {{ if eq "true" .WAIT }}until kubectl --namespace {{.NS}} get job/{{.JOB}} &>/dev/null; do sleep 5; done{{ end }}
-      - |-
-        {{ if eq "true" .WAIT }}kubectl --namespace {{.NS}} wait job/{{.JOB}} --for=condition=complete --timeout=120m{{ end }}
+      - defer: kubectl --namespace {{.NS}} patch replicationsources/{{.SOURCE}} --type json --patch '[{"op":"remove","path":"/spec/trigger/manual"}]'
+      - kubectl --namespace {{.NS}} patch replicationsources/{{.SOURCE}} --type merge --patch '{"spec":{"trigger":{"manual":"{{.TRIGGER}}"}}}'
+      - timeout 2h bash -c 'until [[ "$(kubectl --namespace {{.NS}} get replicationsources/{{.SOURCE}} -o jsonpath="{.status.lastManualSync}")" == "{{.TRIGGER}}" ]]; do sleep 10; done'
+      - kubectl --namespace {{.NS}} get replicationsources/{{.SOURCE}} -o jsonpath='{.status.latestMoverStatus.result}{"\n"}'
 
   snapshot-all:
-    desc: Snapshot all apps across all namespaces without waiting
+    desc: Back up every app now, one at a time [DEST=minio|b2]
+    vars:
+      DEST: '{{.DEST | default "minio"}}'
+      SOURCES:
+        sh: kubectl get replicationsources --all-namespaces --no-headers --output=jsonpath='{range .items[*]}{.metadata.namespace},{.metadata.name}{"\n"}{end}' | grep -- '-{{.DEST}}$'
     preconditions:
       - which kubectl
-    vars:
-      ALL_APPS:
-        sh: |
-          kubectl get replicationsources -A --no-headers -o jsonpath='{range .items[*]}{.metadata.namespace},{.metadata.name}{"\n"}{end}' | grep -v '\-r2'
     cmds:
-      - for:
-          var: ALL_APPS
-          split: "\n"
+      - for: { var: SOURCES, split: "\n" }
         task: snapshot
         vars:
-          WAIT: "false"
           NS: '{{splitList "," .ITEM | first}}'
-          APP: '{{splitList "," .ITEM | last}}'
+          APP: '{{splitList "," .ITEM | last | trimSuffix (printf "-%s" .DEST)}}'
+          DEST: "{{.DEST}}"
 
   # Restores into the existing PVC from the MinIO repo. PREVIOUS=0 is the latest
   # backup, 1 the one before it, and so on.
@@ -142,6 +145,43 @@ tasks:
       - timeout 2h bash -c 'until [[ -n "$(kubectl --namespace {{.NS}} get replicationdestination/{{.RD}} -o jsonpath="{.status.latestImage.name}" 2>/dev/null)" ]]; do sleep 10; done'
       - kubectl --namespace {{.NS}} get replicationdestination/{{.RD}} -o jsonpath='{.status.latestImage.name}{"\n"}'
       - kubectl --namespace {{.NS}} get volumesnapshots -l app.kubernetes.io/created-by=volsync
+      - task: flatten
+        vars: { NS: "{{.NS}}", APP: "{{.APP}}" }
+
+  # A PVC restored from a snapshot is an RBD clone child of that snapshot's image.
+  # While it has children, a deleted snapshot or volume can't leave the RBD trash
+  # (the mgr retries `trash remove` forever). Flattening copies the parent's data
+  # into the child and drops the link. Safe while the app runs.
+  flatten:
+    desc: Flatten an app's PVC and its bootstrap snapshot image in Ceph [NS=default] [APP=required]
+    requires:
+      vars: [APP]
+    vars:
+      NS: '{{.NS | default "default"}}'
+      POOL: ceph-blockpool
+      TOOLS: kubectl --namespace rook-ceph exec deploy/rook-ceph-tools --container rook-ceph-tools --
+      LIVE_IMAGE:
+        sh: kubectl get pv "$(kubectl --namespace {{.NS}} get pvc {{.APP}} -o jsonpath='{.spec.volumeName}')" -o jsonpath='{.spec.csi.volumeAttributes.imageName}'
+      SNAP_IMAGE:
+        sh: |
+          vs=$(kubectl --namespace {{.NS}} get replicationdestination {{.APP}}-bootstrap -o jsonpath='{.status.latestImage.name}')
+          vsc=$(kubectl --namespace {{.NS}} get volumesnapshot "$vs" -o jsonpath='{.status.boundVolumeSnapshotContentName}')
+          echo "csi-snap-$(kubectl get volumesnapshotcontent "$vsc" -o jsonpath='{.status.snapshotHandle}' | cut -d- -f6-)"
+      IMAGES: "{{.LIVE_IMAGE}} {{.SNAP_IMAGE}}"
+    preconditions:
+      - which kubectl
+      - sh: '[[ "{{.LIVE_IMAGE}}" == csi-vol-* ]]'
+        msg: "Couldn't find the RBD image for PVC {{.APP}} in {{.NS}}"
+    cmds:
+      - for: { var: IMAGES, split: " " }
+        cmd: |
+          if {{.TOOLS}} rbd info {{.POOL}}/{{.ITEM}} | grep -q 'parent:'; then
+            {{.TOOLS}} ceph rbd task add flatten {{.POOL}}/{{.ITEM}} >/dev/null
+            timeout 2h bash -c 'until ! {{.TOOLS}} rbd info {{.POOL}}/{{.ITEM}} | grep -q "parent:"; do sleep 10; done'
+            echo "{{.ITEM}}: flattened"
+          else
+            echo "{{.ITEM}}: no parent"
+          fi
 
   list-repo:
     desc: List snapshots in a removed app's restic repo [APP=required] [DEST=b2|minio]

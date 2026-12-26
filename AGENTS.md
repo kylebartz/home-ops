@@ -107,8 +107,9 @@ Ask first, and say what gets deleted, for any change that touches:
   named `${APP}` and is filled from the `${APP}-bootstrap` ReplicationDestination's
   snapshot. That restore runs once, when the destination is first created, so a
   new app gets its latest backup but a PVC recreated later gets that old
-  snapshot. Before recreating a PVC, run `task volsync:rebootstrap`; to roll an
-  existing PVC back, use `task volsync:restore`.
+  snapshot. Before recreating a PVC, run `task volsync:rebootstrap` (it also
+  flattens the RBD clone chain); to roll an existing PVC back, use
+  `task volsync:restore`. `task volsync:snapshot APP=<app>` takes a backup now.
 - Each HelmRelease pulls its chart from its own `ocirepository.yaml` in the
   same directory: `chartRef: {kind: OCIRepository, name: <release>}`. Apps use
   bjw-s `app-template` from `oci://ghcr.io/bjw-s-labs/helm/app-template`.
