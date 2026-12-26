@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/database_v1.json
+# pgvector isn't a trusted extension, so the app's owner role can't
+# CREATE EXTENSION it. CNPG creates it as superuser; the app's own
+# CREATE EXTENSION IF NOT EXISTS then finds it. Retain: deleting this object
+# never drops the database.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: ${APP}-postgres
+spec:
+  cluster:
+    name: ${APP}-postgres
+  databaseReclaimPolicy: retain
+  name: ${CNPG_DATABASE:-${APP}}
+  owner: ${CNPG_OWNER:-${APP}}
+  extensions:
+    - name: vector
+      ensure: present

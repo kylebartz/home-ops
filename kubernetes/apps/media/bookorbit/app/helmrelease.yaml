@@ -1,0 +1,127 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: bookorbit
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: bookorbit
+  values:
+    controllers:
+      bookorbit:
+        annotations:
+          reloader.stakater.com/auto: "true"
+
+        containers:
+          app:
+            image:
+              repository: ghcr.io/bookorbit/bookorbit
+              tag: 3.13.0@sha256:35efa51e56a50dc37df2d864da497395f3900cf8dd747ce8d8dc12e721b3d898
+            env:
+              APP_URL: https://books.kyle.fail
+              # Folder BookOrbit watches for loose uploads to sort into a library.
+              BOOK_DOCK_PATH: /media/books/dock
+              # Started as non-root, the entrypoint skips its chown and su-exec step.
+              BOOKORBIT_FIX_PERMISSIONS: "false"
+              DATABASE_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: bookorbit-postgres-app
+                    key: uri
+              HOME: /tmp
+              LIBRARY_BROWSE_ROOT: /media/books
+              PORT: &httpPort 3000
+              # Pod network: ingress-nginx is the only client, so trust its
+              # X-Forwarded-For for client IPs and rate limits.
+              TRUST_PROXY: 10.244.0.0/16
+            envFrom:
+              - secretRef:
+                  name: bookorbit-secret
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: *httpPort
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness: *probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: *httpPort
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  # Migrations run before the server listens.
+                  failureThreshold: 60
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        # NAS media is group 10000.
+        supplementalGroups: [10000]
+
+    service:
+      app:
+        controller: bookorbit
+        ports:
+          http:
+            port: *httpPort
+
+    # Public for sharing and e-readers. First-run setup needs SETUP_BOOTSTRAP_TOKEN.
+    ingress:
+      app:
+        className: external
+        annotations:
+          # Book uploads.
+          nginx.ingress.kubernetes.io/proxy-body-size: "0"
+        hosts:
+          - host: books.kyle.fail
+            paths:
+              - path: /
+                service:
+                  identifier: app
+                  port: http
+
+    persistence:
+      data:
+        existingClaim: bookorbit
+        globalMounts:
+          - path: /data
+      # The whole share at /media, the same path qBittorrent and SABnzbd use,
+      # so book requests import completed downloads without path mappings.
+      # BookOrbit supports NFS libraries read-only; we run them writable with
+      # metadata write-back off (set per library in the UI).
+      media:
+        type: nfs
+        server: virtual-nas.internal
+        path: /mnt/tank/media
+        globalMounts:
+          - path: /media
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
