@@ -1,0 +1,70 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/cluster_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ${APP}-postgres
+  annotations:
+    # Every incarnation of this cluster restores from and then archives into the
+    # same prefix, so the prefix is never empty. Without this, CNPG's empty-archive
+    # check would refuse to archive after a restore.
+    cnpg.io/skipEmptyWalArchiveCheck: "enabled"
+spec:
+  # Always restore. CNPG reads `bootstrap` and `externalClusters` only when it
+  # creates a new data directory, so a running cluster ignores this, and a
+  # rebuilt one (Cluster and its PVC deleted) comes back from the latest backup
+  # with no edits in Git.
+  #
+  # - No recoveryTarget: latest base backup, then WAL to the end.
+  # - No secret: CNPG generates ${APP}-postgres-app with a new password and, since
+  #   `owner` matches its username, resets the restored role to it.
+  #
+  # A brand-new app has no backup to restore from yet: run `task cnpg:seed`
+  # once before merging it.
+  bootstrap:
+    recovery:
+      source: ${APP}-postgres
+      database: ${CNPG_DATABASE:-${APP}}
+      owner: ${CNPG_OWNER:-${APP}}
+  enablePDB: false
+  enableSuperuserAccess: false
+  externalClusters:
+    - name: ${APP}-postgres
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: ${APP}-postgres
+          serverName: ${CNPG_SERVER_NAME:-${APP}-postgres-pg18}
+  # Patch updates come with the catalog. For a major upgrade, don't edit this:
+  # copy the folder to ../pg19, change `major` and the -pgNN suffix there, and
+  # point the app at it. pg_upgrade restarts the WAL timeline at 1, so sharing a
+  # prefix would let the upgraded cluster overwrite the old one's WAL.
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    major: 18
+    name: home-operations-minimal-trixie
+  instances: ${CNPG_INSTANCES:-1}
+  plugins:
+    # Pinned, not derived from the cluster name, so the seed cluster can write
+    # into the same prefix and a major upgrade can move to a new one. The same
+    # value feeds the restore source above, so the two can't drift.
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: ${APP}-postgres
+        serverName: ${CNPG_SERVER_NAME:-${APP}-postgres-pg18}
+  postgresql:
+    parameters:
+      max_slot_wal_keep_size: 2GB
+  primaryUpdateMethod: switchover
+  primaryUpdateStrategy: unsupervised
+  resources:
+    requests:
+      cpu: ${CNPG_CPU_REQUEST:-50m}
+      memory: ${CNPG_MEMORY_REQUEST:-256Mi}
+    limits:
+      memory: ${CNPG_MEMORY_LIMIT:-1Gi}
+  storage:
+    size: ${CNPG_CAPACITY:-5Gi}
+    storageClass: ${CNPG_STORAGECLASS:-ceph-block}

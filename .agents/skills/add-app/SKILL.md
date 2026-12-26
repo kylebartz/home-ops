@@ -69,6 +69,26 @@ Copy `kubernetes/apps/home/actual/app/ocirepository.yaml` and set
 `ClusterSecretStore` `onepassword`, `dataFrom.extract.key: <app>`, and a
 `target.template` that maps 1Password fields to the env vars the app expects.
 
+## Postgres
+
+Apps that need Postgres get their own CloudNativePG cluster, `${APP}-postgres`,
+from `kubernetes/components/cnpg`. In `ks.yaml`:
+
+- `components:` add `../../../../components/cnpg/pg18`, plus
+  `../../../../components/cnpg/pgvector` if the app needs pgvector.
+- `dependsOn`: `cloudnative-pg-barman-plugin` and `cloudnative-pg-catalog`
+  (namespace `database`), and `onepassword`.
+- Optional `postBuild.substitute`: `CNPG_CAPACITY` (default 5Gi),
+  `CNPG_DATABASE` and `CNPG_OWNER` (default `${APP}`).
+
+The app connects with the CNPG-generated secret `${APP}-postgres-app` (keys
+`host`, `port`, `dbname`, `user`, `password`, `uri`); the service is
+`${APP}-postgres-rw`.
+
+The cluster always restores from its backup, so a new app has nothing to
+restore from yet. Before merging, run `task cnpg:seed NAME=<app> NS=<ns>` from
+the branch. It writes a first backup of an empty database; then merge.
+
 ## Validate
 
 ```sh
