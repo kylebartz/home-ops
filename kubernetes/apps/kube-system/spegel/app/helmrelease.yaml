@@ -10,8 +10,15 @@ spec:
     kind: OCIRepository
     name: spegel
   values:
+    service:
+      registry:
+        # The Talos RegistryMirrorConfig in kubernetes/talos points here.
+        nodePort: 30020
     spegel:
       containerdSock: /run/containerd/containerd.sock
       containerdRegistryConfigPath: /etc/cri/conf.d/hosts
+      # Talos owns /etc/cri/conf.d/hosts and rewrites it on every CRI config
+      # change (and at boot from 1.15), deleting files spegel writes there.
+      containerdMirrorAdd: false
     serviceMonitor:
       enabled: true
