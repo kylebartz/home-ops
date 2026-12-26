@@ -30,7 +30,7 @@ spec:
                 set -e
                 cp /config/server.conf /data/server.conf
                 # Suwayomi won't start if downloadsPath doesn't exist.
-                mkdir -p /media/books/manga-serial
+                mkdir -p /books/manga-serial
             securityContext: &securityContext
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -44,15 +44,6 @@ spec:
               # scheme, so the docker datasource is disabled for this image.
               # renovate: datasource=github-releases depName=Suwayomi/Suwayomi-Server
               tag: *tag
-            env:
-              # Settings the image has no env var for, and secrets, go in as
-              # -D overrides, which win over server.conf.
-              JAVA_TOOL_OPTIONS: >-
-                -Dsuwayomi.tachidesk.config.server.authUsername=$(SUWAYOMI_USERNAME)
-                -Dsuwayomi.tachidesk.config.server.authPassword=$(SUWAYOMI_PASSWORD)
-            envFrom:
-              - secretRef:
-                  name: suwayomi-secret
             probes:
               startup:
                 enabled: true
@@ -129,12 +120,16 @@ spec:
         type: nfs
         server: virtual-nas.internal
         path: /mnt/tank/media
+        # Only the books folder (init) and the download folder (app), not the
+        # whole share: extensions run code in this pod.
         advancedMounts:
           suwayomi:
             config:
-              - path: /media
+              - path: /books
+                subPath: books
             app:
-              - path: /media
+              - path: /media/books/manga-serial
+                subPath: books/manga-serial
       tmp:
         type: emptyDir
         advancedMounts:
