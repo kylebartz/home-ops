@@ -37,6 +37,9 @@ spec:
         name: rook-ceph.rbd.csi.ceph.com
         clusterName: rook-ceph
         grpcTimeout: 150
+        # Runs the csi-snapshotter sidecar. The chart default (none) drops it,
+        # and VolSync's snapshots never become ready.
+        snapshotPolicy: volumeSnapshot
         log:
           verbosity: 0
           rotation:
