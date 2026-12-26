@@ -3,8 +3,11 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 # Add-on for the Cluster a ../pgNN component renders. pgvector comes from the
-# image catalog as an image volume (Kubernetes 1.35+). The target has no name on
-# purpose: a name that matches nothing drops the patch without an error.
+# image catalog as an image volume (Kubernetes 1.35+), and database.yaml creates
+# the extension. The patch target has no name on purpose: a name that matches
+# nothing drops the patch without an error.
+resources:
+  - ./database.yaml
 patches:
   - target:
       group: postgresql.cnpg.io
