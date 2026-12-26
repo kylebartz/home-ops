@@ -6,6 +6,7 @@ namespace: media
 components:
   - ../../components/common
 resources:
+  - ./bookorbit/ks.yaml
   - ./jellyseerr/ks.yaml
   - ./kavita/ks.yaml
   - ./plex/ks.yaml
