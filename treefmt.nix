@@ -21,6 +21,8 @@
       "*.env"
       "*.envrc"
       "*.toml"
+      # HOCON app configs (Suwayomi's server.conf); treefmt has no formatter for it.
+      "*.conf"
       "*.lock"
       ".editorconfig"
       ".gitattributes"
