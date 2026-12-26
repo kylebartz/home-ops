@@ -49,24 +49,24 @@
       # published sha256 files (dl.k8s.io kubectl.sha256, Talos sha256sum.txt),
       # in SRI form; bump version and hashes together with each upgrade step
       # (Renovate does not update this file).
-      kubectlVersion = "1.34.13";
+      kubectlVersion = "1.35.12";
       kubectlRelease = let
         platforms = {
           x86_64-linux = {
             os = "linux/amd64";
-            hash = "sha256-tLtJTpRmp6lLuFFBRUi8DT4vjakHV+bszDNx5khkhZE=";
+            hash = "sha256-j5JTWhS1Z629pbSPgZIQWtQvUwJ9m1+e24aUUYCZF+Y=";
           };
           aarch64-linux = {
             os = "linux/arm64";
-            hash = "sha256-ZugoPVLZvB+cDp2q3nyXHNINtaN5MGhiiX37JTlfPgM=";
+            hash = "sha256-WwCmiRj3PAOzcCZFBLpdN4s5ST0yZxMLafKcqw4BlWk=";
           };
           x86_64-darwin = {
             os = "darwin/amd64";
-            hash = "sha256-dlWwAcJK3/rGL3kFveJ8zdL1nMMruUf3Ko9umEymnLE=";
+            hash = "sha256-t9+Gjh/cPezt6BWFQggzcI95vDGyIcEuqv4wyPgKkVg=";
           };
           aarch64-darwin = {
             os = "darwin/arm64";
-            hash = "sha256-wka+764425f9gpd4ZP6SU80Uo/ZjJYJ+VggnR71yFD0=";
+            hash = "sha256-woDD6mSBTwbeulyP9LuOJ11eoOWKMb9MAiX8LlnvI9E=";
           };
         };
         platform = platforms.${system};

@@ -32,6 +32,13 @@
     },
     {
       description: [
+        "ceph-csi-drivers must match the ceph-csi-operator subchart of the Rook operator chart (deploy/charts/rook-ceph/Chart.yaml). Bump it by hand in the Rook PR.",
+      ],
+      matchPackageNames: ["ghcr.io/home-operations/charts-mirror/ceph-csi-drivers"],
+      enabled: false,
+    },
+    {
+      description: [
         "Flux notification v1 (Alert/Provider) needs Flux 2.10+; remove this rule when Flux is upgraded.",
       ],
       matchDatasources: ["kubernetes-api"],
