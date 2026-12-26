@@ -1,0 +1,148 @@
+---
+# etcd keeps freed pages after compaction until a defrag. One member per
+# CronJob, on different days, so quorum is never touched by two at once. A
+# defrag blocks its member for a second or two at this database size (~160 MB).
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-defrag-augustus
+spec:
+  schedule: "30 4 * * 0"
+  timeZone: America/Los_Angeles
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 568
+            runAsGroup: 568
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: talosctl
+              image: ghcr.io/siderolabs/talosctl:${TALOS_VERSION}
+              args: ["--nodes", "192.168.1.14", "etcd", "defrag"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: talos
+                  mountPath: /var/run/secrets/talos.dev
+                  readOnly: true
+          volumes:
+            - name: talos
+              secret:
+                secretName: tuppr-talosconfig
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-defrag-nero
+spec:
+  schedule: "30 4 * * 1"
+  timeZone: America/Los_Angeles
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 568
+            runAsGroup: 568
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: talosctl
+              image: ghcr.io/siderolabs/talosctl:${TALOS_VERSION}
+              args: ["--nodes", "192.168.1.15", "etcd", "defrag"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: talos
+                  mountPath: /var/run/secrets/talos.dev
+                  readOnly: true
+          volumes:
+            - name: talos
+              secret:
+                secretName: tuppr-talosconfig
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-defrag-titus
+spec:
+  schedule: "30 4 * * 2"
+  timeZone: America/Los_Angeles
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 568
+            runAsGroup: 568
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: talosctl
+              image: ghcr.io/siderolabs/talosctl:${TALOS_VERSION}
+              args: ["--nodes", "192.168.1.16", "etcd", "defrag"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: talos
+                  mountPath: /var/run/secrets/talos.dev
+                  readOnly: true
+          volumes:
+            - name: talos
+              secret:
+                secretName: tuppr-talosconfig

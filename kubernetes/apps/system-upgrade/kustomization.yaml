@@ -6,6 +6,7 @@ namespace: system-upgrade
 components:
   - ../../components/common
 resources:
+  - ./etcd-defrag/ks.yaml
   - ./tuppr/ks.yaml
 configMapGenerator:
   - name: system-upgrade-plan-versions
