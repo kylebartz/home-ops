@@ -5,6 +5,9 @@
     // `# renovate:` annotation and oci:// custom managers, and commit messages.
     // Pinned: bump through its own Renovate PR.
     "github>home-operations/renovate-presets#12.0.0",
+    // Talos versions from factory.talos.dev: Talos 1.14+ no longer publishes
+    // ghcr.io/siderolabs/installer.
+    "github>home-operations/renovate-presets//apps/talosFactory.json5#12.0.0",
     ":semanticCommits",
     ":timezone(America/Los_Angeles)",
     "github>kylebartz/home-ops//.renovate/autoMerge.json5",

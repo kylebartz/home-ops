@@ -43,8 +43,7 @@
     {
       description: "Talos group",
       groupName: "Talos",
-      matchDatasources: ["docker"],
-      matchPackageNames: ["/siderolabs/talosctl/", "/siderolabs/installer/"],
+      matchPackageNames: ["ghcr.io/siderolabs/talosctl", "siderolabs/talos"],
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },

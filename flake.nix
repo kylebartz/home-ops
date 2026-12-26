@@ -85,24 +85,24 @@
       # krew2nix wraps whatever kubectl it is given with the plugins below.
       kubectl = krew2nix.packages.${system}.kubectl.override {kubectl = kubectlRelease;};
 
-      talosctlVersion = "1.13.14";
+      talosctlVersion = "1.14.9";
       talosctl = let
         platforms = {
           x86_64-linux = {
             suffix = "linux-amd64";
-            hash = "sha256-jv26b/ezkZTcFG/tdf0U8MqnaZoVBkm2SYYIL2POmXI=";
+            hash = "sha256-CKkJ1E8BuegIc0zvTQbIlouYxFGK8qJvmLy9IcfhEvg=";
           };
           aarch64-linux = {
             suffix = "linux-arm64";
-            hash = "sha256-agrqto6DyxeBoK6xl2+njGv3eKnin1OBHmv3Frm4qU0=";
+            hash = "sha256-51RQZhuMOoFCcv7rtzwgar5sNaahTnriQRugrO+DUSk=";
           };
           x86_64-darwin = {
             suffix = "darwin-amd64";
-            hash = "sha256-SY1S0rRZ5uQs9F5Dxl1XYSRvZeItcpygPmmWXgE2Yaw=";
+            hash = "sha256-wMMg1bl24y1GqNsfc68BokbClUJKV0coCznc8vN2T20=";
           };
           aarch64-darwin = {
             suffix = "darwin-arm64";
-            hash = "sha256-k/8WwNblkyjin7K8mRULl2G333H8vNHfdABEE4gyiXE=";
+            hash = "sha256-KiRSZW4n4CHjR7W3HDZxDFnsZgwNnNNCEl0Lid+bg+o=";
           };
         };
         platform = platforms.${system};
