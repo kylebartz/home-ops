@@ -45,6 +45,11 @@ machine:
     # Kernel args live in schematic.yaml.j2 only. The installer image carries them;
     # listing them here too duplicated them on the kernel command line.
     image: factory.talos.dev/installer/{{ schematic }}:{{ talos_version }}
+    # These nodes were installed before Talos 1.12 and boot with GRUB. Without this,
+    # an upgrade builds the GRUB cmdline on the host and drops the schematic's
+    # kernel args. Talos 1.14 replaces .machine.install with UnattendedInstallConfig,
+    # which always uses the UKI cmdline; drop this when moving to that document.
+    grubUseUKICmdline: true
     wipe: false
   files:
     - # Spegel needs unpacked layers kept
