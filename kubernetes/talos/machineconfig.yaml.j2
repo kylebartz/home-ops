@@ -203,3 +203,12 @@ contents: |
   hard=True
   noatime=True
   nconnect=16
+---
+# Spegel mirror for every registry, falling back to the upstream. Talos owns
+# /etc/cri/conf.d/hosts and deletes files spegel writes there, so spegel runs
+# with containerdMirrorAdd: false (onedr0p/home-ops does the same).
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: "*"
+endpoints:
+  - url: http://127.0.0.1:30020
