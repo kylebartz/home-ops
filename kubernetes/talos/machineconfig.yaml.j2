@@ -166,8 +166,14 @@ cluster:
 # applies DHCP search domains (kyle.fail from the router), pods inherit them, and
 # with ndots:5 musl images fail every non-FQDN lookup when the kyle.fail query
 # fails upstream. An explicit empty list clears them (onedr0p/home-ops does the same).
+#
+# Talos 1.15 merges its default IPv6 nameservers (Cloudflare, Google) with the
+# router's 192.168.1.1. The nodes have no IPv6 route, and CoreDNS forwards to
+# the node resolvers at random, so pin the router (it serves the internal names).
 apiVersion: v1alpha1
 kind: ResolverConfig
+nameservers:
+  - address: 192.168.1.1
 searchDomains:
   disableDefault: true
   domains: []
