@@ -10,7 +10,7 @@ spec:
   chart:
     spec:
       chart: rook-ceph-cluster
-      version: v1.18.11
+      version: v1.19.12
       sourceRef:
         kind: HelmRepository
         name: rook-ceph
@@ -35,6 +35,30 @@ spec:
     cephClusterSpec:
       crashCollector:
         disable: false
+      # CVE-2025-30156 (Ceph 19.2.6+): move the daemon keys (mon, mgr, osd, mds,
+      # crash collector, exporter) and the unused rbd-mirror peer key to aes256k.
+      # The csi-* client keys stay on aes (the chart default) until every node
+      # runs Linux 7.0+; the kernel RBD/CephFS clients can't use aes256k before that.
+      security:
+        cephx:
+          daemon:
+            keyRotationPolicy: KeyGeneration
+            keyGeneration: 2
+          rbdMirrorPeer:
+            keyRotationPolicy: KeyGeneration
+            keyGeneration: 2
+      # The csi-* aes keys keep these three checks firing. Muted here (not with an
+      # imperative `ceph health mute`) so the state lives in git; Ceph drops a
+      # mute on its own if the condition gets worse. Unmute after rotating the
+      # csi keys to aes256k on a 7.0+ kernel (see #564).
+      healthCheck:
+        muteHealthWarning:
+          AUTH_INSECURE_CLIENT_KEY_TYPE:
+            policy: mute
+          AUTH_INSECURE_KEYS_ALLOWED:
+            policy: mute
+          AUTH_INSECURE_KEYS_CREATABLE:
+            policy: mute
       csi:
         readAffinity:
           enabled: true
