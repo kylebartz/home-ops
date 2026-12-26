@@ -39,10 +39,11 @@ propose mise, just, or similar replacements.
   `op`, never print the environment (`env`, `printenv`, `set`, `/proc/*/environ`),
   and never echo, log or pass that variable anywhere.
 - `task --list` shows every task. Taskfiles live in `.taskfiles/`.
-- CLI versions come from the nixpkgs pin in `flake.lock`, except `flux` and
-  `flate`, which are release builds pinned in `flake.nix`. Keep `kubectl`
-  within one minor of the cluster, `talosctl` matching the Talos version, and
-  `flux` matching the Flux distribution in the flux-instance values.
+- CLI versions come from the nixpkgs pin in `flake.lock`, except `flux`,
+  `flate`, `kubectl` and `talosctl`, which are release builds pinned in
+  `flake.nix`. Bump `talosctl` with every Talos step and keep `kubectl` within
+  one minor of the cluster; keep `flux` matching the Flux distribution in the
+  flux-instance values. Renovate doesn't update these.
 
 ## Layout
 
