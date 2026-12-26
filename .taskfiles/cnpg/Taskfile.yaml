@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+env:
+  FLATE_PATH: "{{.K8S_DIR}}/apps"
+
+tasks:
+  seed:
+    desc: Seed a new app's Postgres backup prefix so its Cluster can restore on first create [NAME=required] [NS=required]
+    summary: |
+      Run once per new database, from a branch that has the app committed but
+      not merged. components/cnpg always restores from backup, so a brand-new
+      app needs a first backup to restore from. This applies the app's
+      ObjectStore and credentials, starts a temporary `<cluster>-seed` with an
+      empty database, takes one base backup into the app's prefix, and deletes
+      the seed. Then merge the app: Flux creates the real Cluster, which
+      restores from that backup. Never needed for a rebuild.
+    prompt: Seed the Postgres backup prefix for Kustomization {{.NAME}} in {{.NS}}?
+    requires:
+      vars:
+        - NAME
+        - NS
+    preconditions:
+      - which flate kubectl yq
+    cmd: bash {{.ROOT_DIR}}/.taskfiles/cnpg/scripts/seed.sh {{.NAME}} {{.NS}}

@@ -17,6 +17,10 @@ GitOps definition of a 3-node homelab Kubernetes cluster. Flux reconciles
 - Storage: Rook-Ceph (`ceph-block`, 3 replicas) for replicated PVCs, OpenEBS
   (`local-hostpath`) for node-local volumes, VolSync + restic for backups to
   MinIO and Backblaze B2.
+- Databases: CloudNativePG, one cluster per app (`components/cnpg`), backed up
+  with the Barman Cloud plugin to MinIO. A cluster always restores from its
+  backup on create, so a rebuild needs no edits; a new app is seeded once with
+  `task cnpg:seed`.
 - Secrets: External Secrets from 1Password (`ClusterSecretStore`
   `onepassword`). SOPS + age only for the Flux bootstrap secret.
 - Ingress: ingress-nginx with classes `internal` and `external`, Cloudflare
@@ -56,6 +60,7 @@ kubernetes/
                                         defaults for every HelmRelease (values.yaml)
   components/common                     namespace boilerplate (every namespace)
   components/volsync                    PVC + VolSync backup/restore wiring
+  components/cnpg                       per-app Postgres cluster + backups (pg18, pgvector)
   flux/meta/repositories/               HelmRepositories for charts not yet on OCI (cluster-meta)
   bootstrap/                            helmfile used only for a fresh cluster
   talos/                                Talos config templates (no secrets)

@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/barmancloud.cnpg.io/objectstore_v1.json
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: ${APP}-postgres
+spec:
+  configuration:
+    # VolSync's bucket, under cnpg/. No serverName here (the CRD rejects it):
+    # the Cluster's plugin parameters set it, which gives each database its own
+    # prefix under cnpg/.
+    destinationPath: s3://${CNPG_BUCKET:-main-volsync-backup}/cnpg/
+    endpointURL: ${CNPG_ENDPOINT:-http://192.168.1.25:9000}
+    s3Credentials:
+      accessKeyId:
+        name: ${APP}-postgres-objectstore
+        key: AWS_ACCESS_KEY_ID
+      secretAccessKey:
+        name: ${APP}-postgres-objectstore
+        key: AWS_SECRET_ACCESS_KEY
+    data:
+      compression: gzip
+    wal:
+      compression: gzip
+      maxParallel: 2
+  instanceSidecarConfiguration:
+    resources:
+      requests:
+        cpu: 10m
+      limits:
+        memory: 256Mi
+  retentionPolicy: ${CNPG_RETENTION:-30d}

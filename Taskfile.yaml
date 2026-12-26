@@ -14,6 +14,7 @@ includes:
   flux: .taskfiles/flux/Taskfile.yaml
   kube: .taskfiles/kube/Taskfile.yaml
   volsync: .taskfiles/volsync/Taskfile.yaml
+  cnpg: .taskfiles/cnpg/Taskfile.yaml
 
 vars:
   K8S_DIR: "{{.ROOT_DIR}}/kubernetes"
