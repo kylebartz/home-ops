@@ -38,26 +38,5 @@
       matchPackageNames: ["Alert", "Provider"],
       enabled: false,
     },
-    {
-      description: [
-        "cert-manager 1.21 supports Kubernetes 1.33+; 1.20 is the last line supporting 1.32. Lift with the Kubernetes upgrade.",
-      ],
-      matchPackageNames: ["quay.io/jetstack/charts/cert-manager", "cert-manager"],
-      allowedVersions: "<1.21.0",
-    },
-    {
-      description: [
-        "Cilium 1.20 is tested on Kubernetes 1.33+; 1.19 is the last line supporting 1.32. Lift with the Kubernetes upgrade.",
-      ],
-      matchPackageNames: ["quay.io/cilium/charts/cilium"],
-      allowedVersions: "<1.20.0",
-    },
-    {
-      description: [
-        "Spegel 0.8+ renders trafficDistribution: PreferSameNode, which Kubernetes 1.32 rejects; lift with Kubernetes 1.34.",
-      ],
-      matchPackageNames: ["ghcr.io/spegel-org/helm-charts/spegel"],
-      allowedVersions: "<0.8.0",
-    },
   ],
 }
