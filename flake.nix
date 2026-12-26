@@ -167,28 +167,28 @@
         };
 
       # Flux CLI matched to the cluster's Flux distribution (flux-instance
-      # values.yaml, 2.7.x). The pinned nixpkgs ships 2.4 and nixpkgs-tools is
+      # values.yaml, 2.10.x). The pinned nixpkgs ships 2.4 and nixpkgs-tools is
       # ahead of the cluster, so this installs the release build. Hashes are
       # the release's flux_<version>_checksums.txt; bump them with the Flux
       # distribution (Renovate does not update this file).
-      fluxVersion = "2.7.5";
+      fluxVersion = "2.10.2";
       fluxcd = let
         platforms = {
           x86_64-linux = {
             suffix = "linux_amd64";
-            hash = "sha256-HpIUHoSYKJ5LJ0ETha6xg5YFMXbPKXsMuZq9bKgpPnU=";
+            hash = "sha256-u41OEiu9IiJOy71Rng72XXTiRoQQ9Ck61Wkm0dt2lUQ=";
           };
           aarch64-linux = {
             suffix = "linux_arm64";
-            hash = "sha256-idPrtH7l96De8zIX6Ny4heC+xB0B0OI/yE6augQWwk4=";
+            hash = "sha256-CEZauGiVUvoUz1leg85kPyqFduuLASUdfX5WBDAqgsY=";
           };
           x86_64-darwin = {
             suffix = "darwin_amd64";
-            hash = "sha256-IFi0nvOLV3O5qoez24PWjLr1CC7PkIy9iVKhf2rw4ug=";
+            hash = "sha256-87IKXjj0k+OS7PRwYU7BSlt1YS4A6q/lyt9v6DEOiSY=";
           };
           aarch64-darwin = {
             suffix = "darwin_arm64";
-            hash = "sha256-efqulkutwLCPYe9iKPY2vqmcZ1BTdjSFX6i4T3WwBtg=";
+            hash = "sha256-JSiqdBL1S025VSbO2IdDnUkASHtl/+zXctCNbPkBbKE=";
           };
         };
         platform = platforms.${system};
