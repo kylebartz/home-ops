@@ -38,35 +38,6 @@ machine:
         dhcp: true
         vip:
           ip: 192.168.1.100
-  install:
-    diskSelector:
-      model: CT500MX500SSD1
-    # Kernel args live in schematic.yaml.j2 only. The installer image carries them;
-    # listing them here too duplicated them on the kernel command line.
-    image: factory.talos.dev/installer/{{ schematic }}:{{ talos_version }}
-    # These nodes were installed before Talos 1.12 and boot with GRUB. Without this,
-    # an upgrade builds the GRUB cmdline on the host and drops the schematic's
-    # kernel args. Talos 1.14 replaces .machine.install with UnattendedInstallConfig,
-    # which always uses the UKI cmdline; drop this when moving to that document.
-    grubUseUKICmdline: true
-    wipe: false
-  files:
-    - # Spegel needs unpacked layers kept
-      op: create
-      path: /etc/cri/conf.d/20-customization.part
-      permissions: 0
-      content: |
-        [plugins."io.containerd.cri.v1.images"]
-          discard_unpacked_layers = false
-    - op: overwrite
-      path: /etc/nfsmount.conf
-      permissions: 0o644
-      content: |
-        [ NFSMount_Global_Options ]
-        nfsvers=4.2
-        hard=True
-        noatime=True
-        nconnect=16
   sysctls:
     fs.inotify.max_user_instances: "8192"    # Watchdog
     fs.inotify.max_user_watches: "1048576"   # Watchdog
@@ -206,3 +177,35 @@ kind: ResolverConfig
 searchDomains:
   disableDefault: true
   domains: []
+---
+# Replaces .machine.install (deprecated in Talos 1.14; the node rejects both).
+# With this document the installer always uses the UKI kernel cmdline, so the
+# schematic's extraKernelArgs apply on these GRUB installs too. Kernel args live
+# in schematic.yaml.j2 only. Installed nodes report `installed` and skip it.
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: factory.talos.dev/metal-installer/{{ schematic }}:{{ talos_version }}
+provisioning:
+  diskSelector:
+    match: disk.model == "CT500MX500SSD1"
+  wipe: false
+---
+# Spegel needs unpacked layers kept
+apiVersion: v1alpha1
+kind: CRICustomizationConfig
+name: spegel
+content: |
+  [plugins."io.containerd.cri.v1.images"]
+    discard_unpacked_layers = false
+---
+apiVersion: v1alpha1
+kind: EtcFileConfig
+name: nfsmount.conf
+mode: 0o644
+contents: |
+  [ NFSMount_Global_Options ]
+  nfsvers=4.2
+  hard=True
+  noatime=True
+  nconnect=16

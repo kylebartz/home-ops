@@ -101,7 +101,7 @@ tasks:
       IP:
         sh: "{{.NODE_IP}}/{{.NODE}}.yaml.j2"
     cmds:
-      - talosctl --nodes {{.IP}} upgrade --image factory.talos.dev/installer/{{.SCHEMATIC}}:{{.TALOS_VERSION}} --timeout=10m
+      - talosctl --nodes {{.IP}} upgrade --image factory.talos.dev/metal-installer/{{.SCHEMATIC}}:{{.TALOS_VERSION}} --timeout=10m
       - talosctl --nodes {{.IP}} health
 
   upgrade-k8s:
