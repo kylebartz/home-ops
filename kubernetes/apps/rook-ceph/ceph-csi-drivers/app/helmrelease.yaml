@@ -1,0 +1,127 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ceph-csi-drivers
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: ceph-csi-drivers
+  interval: 1h
+  # Values reproduce the OperatorConfig and Drivers Rook 1.19 created (Helm
+  # adopts them: they already carry this release's annotations). Start from
+  # https://github.com/rook/rook/blob/master/deploy/charts/ceph-csi-drivers/values.yaml;
+  # the chart's own defaults differ (log rotation on, 1 replica, no hostNetwork).
+  values:
+    operatorConfig:
+      namespace: rook-ceph
+      driverSpecDefaults:
+        clusterName: rook-ceph
+        imageSet:
+          name: rook-csi-operator-image-set-configmap
+        log:
+          verbosity: 0
+          rotation:
+            enabled: false
+        nodePlugin:
+          priorityClassName: system-node-critical
+        controllerPlugin:
+          priorityClassName: system-cluster-critical
+          hostNetwork: true
+          replicas: 2
+          deploymentStrategy:
+            type: Recreate
+    drivers:
+      rbd:
+        name: rook-ceph.rbd.csi.ceph.com
+        clusterName: rook-ceph
+        grpcTimeout: 150
+        log:
+          verbosity: 0
+          rotation:
+            enabled: false
+        imageSet:
+          name: rook-csi-operator-image-set-configmap
+        nodePlugin:
+          priorityClassName: system-node-critical
+          updateStrategy:
+            type: RollingUpdate
+          resources:
+            plugin:
+              limits: { memory: 1Gi }
+              requests: { cpu: 250m, memory: 512Mi }
+            registrar:
+              limits: { memory: 256Mi }
+              requests: { cpu: 50m, memory: 128Mi }
+        controllerPlugin:
+          priorityClassName: system-cluster-critical
+          hostNetwork: true
+          replicas: 2
+          resources:
+            attacher:
+              limits: { memory: 256Mi }
+              requests: { cpu: 100m, memory: 128Mi }
+            omapGenerator:
+              limits: { memory: 1Gi }
+              requests: { cpu: 250m, memory: 512Mi }
+            plugin:
+              limits: { memory: 1Gi }
+              requests: { memory: 512Mi }
+            provisioner:
+              limits: { memory: 256Mi }
+              requests: { cpu: 100m, memory: 128Mi }
+            resizer:
+              limits: { memory: 256Mi }
+              requests: { cpu: 100m, memory: 128Mi }
+            snapshotter:
+              limits: { memory: 256Mi }
+              requests: { cpu: 100m, memory: 128Mi }
+      cephfs:
+        name: rook-ceph.cephfs.csi.ceph.com
+        clusterName: rook-ceph
+        grpcTimeout: 150
+        snapshotPolicy: volumeGroupSnapshot
+        log:
+          verbosity: 0
+          rotation:
+            enabled: false
+        imageSet:
+          name: rook-csi-operator-image-set-configmap
+        nodePlugin:
+          priorityClassName: system-node-critical
+          updateStrategy:
+            type: RollingUpdate
+          resources:
+            plugin:
+              limits: { memory: 1Gi }
+              requests: { cpu: 250m, memory: 512Mi }
+            registrar:
+              limits: { memory: 256Mi }
+              requests: { cpu: 50m, memory: 128Mi }
+        controllerPlugin:
+          priorityClassName: system-cluster-critical
+          hostNetwork: true
+          replicas: 2
+          resources:
+            attacher:
+              limits: { memory: 256Mi }
+              requests: { cpu: 100m, memory: 128Mi }
+            plugin:
+              limits: { memory: 1Gi }
+              requests: { cpu: 250m, memory: 512Mi }
+            provisioner:
+              limits: { memory: 256Mi }
+              requests: { cpu: 100m, memory: 128Mi }
+            resizer:
+              limits: { memory: 256Mi }
+              requests: { cpu: 100m, memory: 128Mi }
+            snapshotter:
+              limits: { memory: 256Mi }
+              requests: { cpu: 100m, memory: 128Mi }
+      nfs:
+        enabled: false
+        name: rook-ceph.nfs.csi.ceph.com
+      nvmeof:
+        enabled: false
+        name: rook-ceph.nvmeof.csi.ceph.com
