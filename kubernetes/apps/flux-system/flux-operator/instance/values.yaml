@@ -1,9 +1,9 @@
 ---
 instance:
   distribution:
-    # Flux 2.7 is the newest release that supports Kubernetes 1.32. Flux 2.8+
-    # needs a newer Kubernetes; raise this after the Talos/Kubernetes upgrade.
-    version: 2.7.x
+    # Flux 2.10 supports Kubernetes 1.35-1.37. Keep the flux CLI in flake.nix
+    # on the same minor.
+    version: 2.10.x
   cluster:
     networkPolicy: false
     # Concurrency 10 and resource limits for kustomize/helm-controller
