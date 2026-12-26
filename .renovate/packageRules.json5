@@ -21,11 +21,10 @@
         "Only open these PRs when requested from the Dependency Dashboard, one minor version at a time.",
         "separateMultipleMinor lists every minor on the dashboard, not just the latest.",
       ],
-      matchDatasources: ["docker"],
       matchPackageNames: [
         "ghcr.io/siderolabs/kubelet",
-        "ghcr.io/siderolabs/installer",
         "ghcr.io/siderolabs/talosctl",
+        "siderolabs/talos",
       ],
       dependencyDashboardApproval: true,
       separateMultipleMinor: true,
